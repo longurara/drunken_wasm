@@ -108,6 +108,8 @@ Debug: thêm `&mfdebug=1` để xem log Media Foundation/WebCodecs; `&audiodebug
 
 ## Hạn chế / việc còn lại
 
-- Chưa chơi hết 100% nội dung game; mới xác nhận trọn vẹn menu → prologue → gameplay quán bar (di chuyển, tương tác) + phim + âm thanh. Các màn sau cần test thêm.
+- Chưa chơi hết 100% nội dung game; mới xác nhận trọn vẹn menu → prologue → gameplay quán bar (di chuyển) + phim + âm thanh. Đã đi tới sát Femme Soule ở quầy bar, căn chuẩn crosshair vào NPC bằng `mousemove` tổng hợp qua `--init` (Emscripten nhận `MouseEvent` trên canvas: `movementX/Y` điều khiển camera), thử E / Space / Enter / click chuột tổng hợp và click thường ở nhiều vị trí — chưa kích hoạt được hội thoại/showdown (không thấy prompt "E 交互" hiện lên, có thể cần đứng đúng điểm/cửa tương tác hoặc phím khác). Vì vậy minigame showdown và các chương sau chưa được kiểm chứng tự động; cần người chơi thật xác nhận hoặc thêm thời gian dò vị trí trigger.
+- Thử tắt thêm Lumen/VolumetricFog/SSR trong `?lowq=1` không cải thiện FPS (21.0 fps ở mốc 4200 frame) nên đã bỏ, giữ lowq theo scalability groups.
+- Input tự động: `uewasm-cli --click` luôn di chuột tới toạ độ trước khi click nên làm xoay camera; muốn click không xoay camera phải dispatch `mousedown/mouseup` tổng hợp trên canvas, hoặc `mousemove` với `movementX/Y` để ngắm chính xác (đã dùng trong `reports/stool-6`, `aim-1`, `calib-1`).
 - FPS gameplay ~21 fps trên GPU tích hợp Intel Xe ở 1280×720 chất lượng mặc định (headless); dùng `play-pukey-low.bat` / `?lowq=1` đạt ~34–45 fps. Chưa có máy Chromebook thật để đo trực tiếp; mức RAM 2.8 GB + wasm 4.65 GB + low mode phù hợp máy 4–8 GB RAM.
 - Slab 1.5 GB (32 MB/size class) đã chạy ổn qua luồng test trên; nếu gặp OOM ở màn nặng hơn có thể tăng lại (sửa `scripts\patch-exe.js`: `0x07` = 3 GB slab, `0x0f` = 6 GB) rồi build lại với `--mem-mb` tương ứng (4096/8192).
