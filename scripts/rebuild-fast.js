@@ -27,7 +27,9 @@ const job = {
   opt: '-O2',
   simd: true,
   renderer: 'webgpu',
-  threads: 'coop',
+  threads: process.env.UEW_THREADS || 'coop',
+  cache_mb: 682,
+  gpu_mb: 512,
   env: {
     EMSDK,
     EM_CONFIG: EMSDK + '/.emscripten',
@@ -36,6 +38,7 @@ const job = {
   },
   mem64: true,
   mem64_defines: ['UEW_MEM64'],
+  mem_mb: +(process.env.UEW_MEM_MB || 4096),
   lto: false,
   extra_cflags: [],
   debug_panel: true,
