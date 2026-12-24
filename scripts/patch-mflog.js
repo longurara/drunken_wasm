@@ -1,0 +1,13 @@
+const fs = require('fs');
+const p = 'D:/02_Projects/drunken-web/UEWASM/runtime/hle_mf.c';
+let s = fs.readFileSync(p, 'utf8');
+const rep = (a, b) => { if (!s.includes(a)) console.log('MISSING:', a.slice(0, 40)); s = s.split(a).join(b); };
+rep('HLE(MFStartup) { RET(0); }', 'HLE(MFStartup) { if (mf_dbg()) host_log("[mf] MFStartup ver=%x", (unsigned)A1); RET(0); }');
+rep('HLE(MFShutdown) { RET(0); }', 'HLE(MFShutdown) { if (mf_dbg()) host_log("[mf] MFShutdown"); RET(0); }');
+rep('HLE(MFCreateMediaType)\n{\n    setup_mf();', 'HLE(MFCreateMediaType)\n{\n    if (mf_dbg()) host_log("[mf] MFCreateMediaType out=%llx", (unsigned long long)A1);\n    setup_mf();');
+rep('HLE(MFCreateAttributes)\n{\n    setup_mf();', 'HLE(MFCreateAttributes)\n{\n    if (mf_dbg()) host_log("[mf] MFCreateAttributes out=%llx count=%u", (unsigned long long)A1, (unsigned)A2);\n    setup_mf();');
+rep('HLE(MFCreateSample)\n{\n    setup_mf();', 'HLE(MFCreateSample)\n{\n    if (mf_dbg()) host_log("[mf] MFCreateSample out=%llx", (unsigned long long)A1);\n    setup_mf();');
+rep('HLE(MFCreateMemoryBuffer)\n{\n    setup_mf();', 'HLE(MFCreateMemoryBuffer)\n{\n    if (mf_dbg()) host_log("[mf] MFCreateMemoryBuffer max=%u out=%llx", (unsigned)A1, (unsigned long long)A2);\n    setup_mf();');
+rep('HLE(MFCreateAlignedMemoryBuffer)\n{\n    setup_mf();', 'HLE(MFCreateAlignedMemoryBuffer)\n{\n    if (mf_dbg()) host_log("[mf] MFCreateAlignedMemoryBuffer max=%u align=%u out=%llx", (unsigned)A1, (unsigned)A2, (unsigned long long)A3);\n    setup_mf();');
+fs.writeFileSync(p, s);
+console.log('patched');

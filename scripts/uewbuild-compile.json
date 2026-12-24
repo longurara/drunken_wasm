@@ -1,0 +1,31 @@
+{
+ "out": "D:/02_Projects/drunken-web/builds/PUKEY_GODDESS_SHOT_TRICK",
+ "runtime": "D:/02_Projects/drunken-web/UEWASM/runtime",
+ "emcc": "C:/Users/Hikari/emsdk/upstream/emscripten/emcc.exe",
+ "opt": "-O2",
+ "simd": true,
+ "renderer": "webgpu",
+ "threads": "coop",
+ "env": {
+  "EMSDK": "C:/Users/Hikari/emsdk",
+  "EM_CONFIG": "C:/Users/Hikari/emsdk/.emscripten",
+  "EMSDK_PYTHON": "C:/Users/Hikari/emsdk/python/3.13.3_64bit/python.exe",
+  "PATH": "C:/Users/Hikari/emsdk;C:/Users/Hikari/emsdk/upstream/emscripten;C:/Users/Hikari/emsdk/node/24.19.0_64bit;C:\\WINDOWS\\system32;C:\\WINDOWS;C:\\WINDOWS\\System32\\Wbem;C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\;C:\\WINDOWS\\System32\\OpenSSH\\;C:\\Program Files\\dotnet\\;C:\\Program Files\\Git\\cmd;C:\\Program Files\\nodejs\\;C:\\Users\\Hikari\\.cargo\\bin;C:\\Users\\Hikari\\AppData\\Local\\Microsoft\\WindowsApps;C:\\Users\\Hikari\\AppData\\Roaming\\npm;C:\\Users\\Hikari\\AppData\\Local\\Programs\\Microsoft VS Code\\bin;C:\\Users\\Hikari\\AppData\\Local\\GitHubCopilotCLI\\;C:\\Users\\Hikari\\AppData\\Local\\Programs\\Microsoft VS Code\\bin\\copilot-shim;C:\\Users\\Hikari\\.cache\\opencode\\bin\\ripgrep\\16.0.0-c9521cf41b313869"
+ },
+ "mem64": true,
+ "mem64_defines": [
+  "UEW_MEM64"
+ ],
+ "lto": false,
+ "extra_cflags": [],
+ "debug_panel": true,
+ "names": false,
+ "wasm_opt": false,
+ "web_name": "web",
+ "game_files": true,
+ "backend_script": "",
+ "node_fs": false,
+ "embed": false,
+ "compile_jobs": 20,
+ "budget_mb": 5400
+}

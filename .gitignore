@@ -1,0 +1,13 @@
+# Build output / game data (never commit: binaries & copyrighted game data)
+/builds/
+/game-patched/
+/PUKEY_GODDESS_SHOT_TRICK/
+/reports/
+/emsdk-install.log
+/recomp*.log
+/uewbuild-pukey.log
+/UEWASM/rustlift/target/
+
+# scratch
+*.tmp
+node_modules/
