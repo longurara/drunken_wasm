@@ -17,7 +17,6 @@ function C($p, $x0, $x1, $y0, $y1) {
   if ($n -eq 0) { Write-Output ("{0}: none" -f (Split-Path $p -Leaf)); return }
   Write-Output ("{0}: n=$n c=({1:N1},{2:N1}) bbox=({3},{4})-({5},{6})" -f (Split-Path $p -Leaf), ($sx/$n), ($sy/$n), $minx, $miny, $maxx, $maxy)
 }
-C 'reports/stool-4/before-149s-e.png' 420 680 100 320
-C 'reports/stool-6/before-153s-e.png' 540 760 240 460
-C 'reports/stool-7/before-157s-e.png' 540 820 340 560
-C 'reports/stool-2/before-136s-e.png' 420 660 260 480
+C 'reports/stool-8/before-153s-e.png' 560 760 300 420
+C 'reports/stool-9/before-161s-e.png' 520 800 340 480
+C 'reports/stool-9/before-153s-w.png' 560 760 280 420
