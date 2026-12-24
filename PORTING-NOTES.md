@@ -4,7 +4,8 @@
 
 - Bản gốc `D:\02_Projects\drunken-web\PUKEY_GODDESS_SHOT_TRICK` **không bị sửa**.
 - Bản web: `builds\PUKEY_GODDESS_SHOT_TRICK\web` (WebGPU, wasm64, **4096 MB** game memory, 25 phần ~596 MB wasm, package ~1.69 GB).
-- Chạy một click: `play-pukey.bat` (mặc định) hoặc `play-pukey-low.bat` (máy yếu / Chromebook: `?res=960x540&gpumb=256`).
+- Chạy một click: `play-pukey.bat` (mặc định, chất lượng gốc của game) hoặc `play-pukey-low.bat` (máy yếu / Chromebook: `?res=960x540&gpumb=256&lowq=1` — render 960×540, texture budget thấp, scalability low + giữ EyeAdaptation/Tonemapper để phòng tối không bị đen).
+- Query tuỳ chọn: `?lowq=1` = low, `?lowq=med` = medium (ghi đè `GameUserSettings.ini`/`Scalability.ini` ảo); `?gpumb=256`, `?res=960x540`.
 - Dòng credit `Ported by Hikari (@longurara)` hiển thị góc dưới-trái mọi màn hình (template `UEWASM\rustlift\src\bin\web\shell.html`, bơm vào `index.html` khi build).
 - Đã kiểm chứng end-to-end có **video + âm thanh**: ngôn ngữ → disclaimer → credits movie → title → New Game → difficulty → prologue → quán bar 3D (WASD/E/Space).
   - `reports\mem4g-full`: coop, 140 s, `passed = true`, **peak game memory 2833 MB**, **wasm heap 4649 MB**, runtime heap 553 MB, ~21 fps trong gameplay trên GPU tích hợp Intel Xe (headless), ~50 fps ở menu/phim.
@@ -48,8 +49,12 @@ UE 5.8 mặc định dùng module `AudioMixerWasapi`; bản port buộc dùng `A
 
 - Slab `MallocBinned3` 6 GB → **1.5 GB** (mục 1) + build `--mem-mb 4096` → wasm heap 8.7 GB → **4.65 GB**, game peak 7.45 GB → **2.83 GB**.
 - Gỡ toàn bộ probe/log debug khỏi `gen\` (re-lift sạch) và runtime (`com.c`, `rt.c`, `hle_xaudio.c`); log MF trong JS chỉ bật khi `?mfdebug=1`. Log console giảm từ ~57k dòng/140 s xuống ~720 dòng, hết spam console.
-- `play-pukey-low.bat` dùng `?res=960x540&gpumb=256` cho máy yếu (giảm tải GPU/fill-rate).
-- Ghi chú: `--threads real` đã thử (22.1 vs 21.4 fps trong gameplay, menu chậm hơn, wasm lớn hơn) nên giữ coop.
+- Các thử nghiệm tối ưu FPS (headless, GPU Intel Xe, cùng kịch bản 140–186 s):
+  - `?res=960x540&gpumb=256` (không lowq): gameplay ~20.7 fps (không đổi → không bị giới hạn fill-rate/VRAM).
+  - `?lowq=1`: gameplay **34–45 fps** (so với 21.4 fps mặc định, +60–100%), RAM peak 2823 MB, không lỗi; ảnh gameplay vẫn đúng (phòng tối vẫn thấy rõ).
+  - `?threads real`: 22.1 fps gameplay, menu chậm hơn, wasm lớn hơn → giữ coop.
+  - Đã chạy thêm kịch bản gameplay dài 172–186 s (tới quầy bar, NPC succubus, thử E/Space/Enter/click hội thoại): không crash, không OOM, RAM 2848 MB, 44.6 fps với `?lowq=1`.
+  - Ghi chú: chưa chơi hết 100% game (mới xác nhận menu → prologue → bar → NPC; minigame/các chương sau chưa test tự động).
 
 ## Cấu trúc / file quan trọng
 
@@ -102,5 +107,5 @@ Debug: thêm `&mfdebug=1` để xem log Media Foundation/WebCodecs; `&audiodebug
 ## Hạn chế / việc còn lại
 
 - Chưa chơi hết 100% nội dung game; mới xác nhận trọn vẹn menu → prologue → gameplay quán bar (di chuyển, tương tác) + phim + âm thanh. Các màn sau cần test thêm.
-- FPS gameplay ~21 fps trên GPU tích hợp Intel Xe ở 1280×720 (headless); trên máy rời/GPU mạnh hơn sẽ cao hơn. `play-pukey-low.bat` giảm còn 960×540 cho máy yếu.
+- FPS gameplay ~21 fps trên GPU tích hợp Intel Xe ở 1280×720 chất lượng mặc định (headless); dùng `play-pukey-low.bat` / `?lowq=1` đạt ~34–45 fps. Chưa có máy Chromebook thật để đo trực tiếp; mức RAM 2.8 GB + wasm 4.65 GB + low mode phù hợp máy 4–8 GB RAM.
 - Slab 1.5 GB (32 MB/size class) đã chạy ổn qua luồng test trên; nếu gặp OOM ở màn nặng hơn có thể tăng lại (sửa `scripts\patch-exe.js`: `0x07` = 3 GB slab, `0x0f` = 6 GB) rồi build lại với `--mem-mb` tương ứng (4096/8192).
