@@ -51,10 +51,12 @@ UE 5.8 mặc định dùng module `AudioMixerWasapi`; bản port buộc dùng `A
 - Gỡ toàn bộ probe/log debug khỏi `gen\` (re-lift sạch) và runtime (`com.c`, `rt.c`, `hle_xaudio.c`); log MF trong JS chỉ bật khi `?mfdebug=1`. Log console giảm từ ~57k dòng/140 s xuống ~720 dòng, hết spam console.
 - Các thử nghiệm tối ưu FPS (headless, GPU Intel Xe, cùng kịch bản 140–186 s):
   - `?res=960x540&gpumb=256` (không lowq): gameplay ~20.7 fps (không đổi → không bị giới hạn fill-rate/VRAM).
-  - `?lowq=1`: gameplay **34–45 fps** (so với 21.4 fps mặc định, +60–100%), RAM peak 2823 MB, không lỗi; ảnh gameplay vẫn đúng (phòng tối vẫn thấy rõ).
+  - `?lowq=1`: gameplay **34–45 fps** (so với 21.4 fps mặc định, +60–100%), RAM peak 2823–2848 MB, không lỗi; ảnh gameplay vẫn đúng (phòng tối vẫn thấy rõ).
+  - `?lowq=med`: **35.0–35.4 fps** (tương đương low nhưng giữ effects/view distance tốt hơn — lựa chọn cân bằng cho máy yếu).
+  - Query của `play-pukey-low.bat` (`?res=960x540&gpumb=256&lowq=1`): **35.1 fps**, peak 2824 MB, wasm 4649 MB, hitches 18, `passed = true` (`reports/low-mode-final`).
   - `?threads real`: 22.1 fps gameplay, menu chậm hơn, wasm lớn hơn → giữ coop.
   - Đã chạy thêm kịch bản gameplay dài 172–186 s (tới quầy bar, NPC succubus, thử E/Space/Enter/click hội thoại): không crash, không OOM, RAM 2848 MB, 44.6 fps với `?lowq=1`.
-  - Ghi chú: chưa chơi hết 100% game (mới xác nhận menu → prologue → bar → NPC; minigame/các chương sau chưa test tự động).
+  - Ghi chú: chưa chơi hết 100% game (mới xác nhận menu → prologue → bar → NPC; minigame/các chương sau chưa test tự động). Đã thử đi tới sát NPC quầy bar và bấm E/Space/Enter/click (`reports/gameplay-3/4/5`) — không crash/OOM, FPS 37–45 với `?lowq=1`.
 
 ## Cấu trúc / file quan trọng
 
