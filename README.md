@@ -6,24 +6,57 @@ Ported by Hikari ([@longurara](https://github.com/longurara)).
 
 ## What is in this repository
 
-- `UEWASM/` — the WASM runtime used by the port (lifted x86-64 → WebAssembly, WebGPU backend, HLE shims for
-  XAudio2 / Media Foundation, save and file-system shims). Tracked as a gitlink to its own repository.
-- `scripts/` — build scripts (`uewbuild`, `rebuild-fast.js`, `patch-exe.js`, …) and the automated-play /
-  frame-capture / profiling harnesses used to bring the port up (`run-play*.ps1`, `cap-*.ps1`, `run-perf*.ps1`).
+- `UEWASM/` — the WASM runtime and Rust tools used by the port (lifted x86-64 → WebAssembly, WebGPU backend, HLE
+  shims for XAudio2 / Media Foundation, save and file-system shims). Tracked as a git submodule pointing to
+  https://github.com/longurara/UEWASM; prebuilt Windows x64 tools are in `UEWASM/tools/`.
+- `scripts/` — build scripts (`setup-from-game.js`, `build-lite.js`, `rebuild-fast.js`, `patch-exe.js`, …) and
+  the automated-play / frame-capture / profiling harnesses used to bring the port up (`run-play*.ps1`, `cap-*.ps1`,
+  `run-perf*.ps1`).
 - `PORTING-NOTES.md` — full progress log (audio, RAM, save data, graphics fixes such as the black-portrait
   post-process workaround, perf profiling).
+- `setup-from-game.bat` — one-command build setup for a downloaded copy of the game (see below).
 - `play-pukey.bat` / `play-pukey-low.bat` — one-click launchers (local web server + browser).
 - `deploy-cloudflare.bat` / `deploy-cloudflare-lite.bat` / `scripts/cloudflare.js` — deploy the shell to a
   Cloudflare Worker (static assets) and the heavy files to a public Cloudflare R2 bucket (see *Online / Cloudflare*
   below); `scripts/build-lite.js` builds the wasm32 "lite" variant for weak machines / older browsers.
-- `run-recomp.bat` / `run-uewbuild.bat` — full rebuild entry points.
 
 Game data and build output are **not** in this repository: `builds/`, `game-patched/` and the original game
 folder are ignored (`.gitignore`) and stay local.
 
+## Build from a downloaded game (one command)
+
+Requirements: Windows 10/11 x64, Node.js 18 or newer, an internet connection the first time (the Emscripten SDK,
+about 2.5 GB, is installed automatically if missing), and a downloaded copy of the game (the folder that contains
+`Engine\` and `PUKEY_GODDESS_SHOT_TRICK\`). Rust/cargo is **not** required: prebuilt Windows x64 tools ship in
+`UEWASM/tools/`. About 6 GB of free disk space is needed for the SDK and the build.
+
+```bat
+git clone --recursive https://github.com/longurara/drunken_wasm.git
+cd drunken_wasm
+setup-from-game.bat "D:\path\to\PUKEY_GODDESS_SHOT_TRICK"
+```
+
+or drag the game folder onto `setup-from-game.bat`. The script:
+
+1. initializes the `UEWASM` submodule if it is missing (for clones made without `--recursive`);
+2. checks the game folder, hardlinks it into `game-patched\PUKEY_GODDESS_SHOT_TRICK` (no data duplication) and
+   applies the allocator patch to the executable (only the patched exe is a fresh file; the original game folder is
+   never modified);
+3. copies the prebuilt Rust tools from `UEWASM\tools` into `UEWASM\rustlift\target\release` (`--rebuild-tools`
+   builds them with cargo instead);
+4. uses the Emscripten SDK from `--emsdk <dir>`, `%EMSDK%` or `%USERPROFILE%\emsdk`, and runs
+   `uewasm-cli install-emsdk` if none is found;
+5. runs `uewasm-cli recomp` (lift x86-64 → C → WebAssembly, compile, link, pack) and writes the ready-to-play build
+   to `builds\PUKEY_GODDESS_SHOT_TRICK\web` — about 8–10 minutes on a 20-thread desktop;
+6. after it finishes, run `play-pukey.bat` (or `play-pukey-low.bat`), or `deploy-cloudflare.bat` to publish it.
+
+Options: `--lite` also builds the wasm32 lite variant (`web32`, first time needs another full compile of the lifted
+C, ~10 minutes), `--emsdk <dir>`, `--rebuild-tools`, `--force-mirror`, `--prepare-only`, `--check`.
+`setup-from-game.js <game folder>` does the same from Node if you prefer; `run-recomp.bat` is kept as an alias.
+
 ## Running
 
-1. Build (or place) the web build in `builds/PUKEY_GODDESS_SHOT_TRICK/web`.
+1. Build the web build in `builds/PUKEY_GODDESS_SHOT_TRICK/web` (see above) or place an existing build there.
 2. Run `play-pukey.bat` (default quality) or `play-pukey-low.bat` (weak GPUs / Chromebooks:
    `?res=960x540&gpumb=256&lowq=1`).
 3. The launcher starts a local server on `http://localhost:8080/` and opens the browser.
@@ -61,9 +94,9 @@ browser supports WebGPU. On iOS the lite build needs iOS 26+ (WebGPU) and enough
 
 Build / deploy the lite variant:
 
-- `node scripts/build-lite.js` — compiles `gen/` with wasm32 and guest memory 3584 MB into
-  `builds/PUKEY_GODDESS_SHOT_TRICK/web32` (`--mem-mb N` to change the guest memory; data files are shared with the
-  main build).
+- `node scripts/build-lite.js [--emsdk <dir>] [--mem-mb N]` — compiles `gen/` with wasm32 and guest memory
+  3584 MB into `builds/PUKEY_GODDESS_SHOT_TRICK/web32` (data files are shared with the main build; the main build
+  must already exist; `setup-from-game.bat <folder> --lite` runs it automatically).
 - `node scripts/cloudflare.js all --lite` (or `deploy-cloudflare-lite.bat`) — uploads only the new `wasm32/` parts
   to the existing R2 bucket and deploys the `pukey-goddess-lite` Worker.
 

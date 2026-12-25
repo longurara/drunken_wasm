@@ -1,38 +1,73 @@
 // "lite" build for weak machines: wasm32 (no Memory64), guest memory reduced to 3584 MB so the runtime heap and the
 // game fit under wasm32's 4 GB linear-memory cap. Uses the same lifted gen/ sources and the same game data; output
 // goes to builds/PUKEY_GODDESS_SHOT_TRICK/web32 (the mem64 build in web/ is left untouched).
-// Usage: node scripts/build-lite.js [--mem-mb 3584]
+// Usage: node scripts/build-lite.js [--mem-mb 3584] [--emsdk <dir>]
 const fs = require("fs");
 const cp = require("child_process");
 const path = require("path");
+const os = require("os");
 
-const ROOT = "D:\\02_Projects\\drunken-web";
-const OUT = ROOT + "\\builds\\PUKEY_GODDESS_SHOT_TRICK";
-const RUNTIME = ROOT + "\\UEWASM\\runtime";
-const EMSDK = "C:/Users/Hikari/emsdk";
-const UEWBUILD = ROOT + "\\UEWASM\\rustlift\\target\\release\\uewbuild.exe";
-const WEB = OUT + "\\web";
-const WEB32 = OUT + "\\web32";
+function arg(name) {
+  const i = process.argv.indexOf(name);
+  return i >= 0 ? process.argv[i + 1] : null;
+}
+function die(msg) { console.error("[lite] ERROR: " + msg); process.exit(1); }
+function emsdkValid(dir) {
+  if (!dir) return false;
+  return fs.existsSync(path.join(dir, "upstream", "emscripten", "emcc.exe")) ||
+         fs.existsSync(path.join(dir, "upstream", "emscripten", "emcc.bat"));
+}
+function findEmsdk() {
+  const cands = [arg("--emsdk"), process.env.UEWASM_EMSDK, process.env.EMSDK, path.join(os.homedir(), "emsdk"), path.join(ROOT, "emsdk")];
+  for (const c of cands) if (c && emsdkValid(path.resolve(c))) return path.resolve(c);
+  return null;
+}
+function findLastDir(dir, testFile) {
+  if (!fs.existsSync(dir)) return null;
+  const hits = fs.readdirSync(dir).map(n => path.join(dir, n)).filter(p => {
+    try { return fs.statSync(p).isDirectory() && (fs.existsSync(path.join(p, testFile)) || fs.existsSync(path.join(p, "bin", testFile))); } catch (_) { return false; }
+  }).sort();
+  if (!hits.length) return null;
+  const last = hits[hits.length - 1];
+  return fs.existsSync(path.join(last, "bin", testFile)) ? path.join(last, "bin") : last;
+}
+
+const ROOT = path.resolve(__dirname, "..");
+const OUT = path.join(ROOT, "builds", "PUKEY_GODDESS_SHOT_TRICK");
+const RUNTIME = path.join(ROOT, "UEWASM", "runtime");
+const UEWBUILD = path.join(ROOT, "UEWASM", "rustlift", "target", "release", "uewbuild.exe");
+const WEB = path.join(OUT, "web");
+const WEB32 = path.join(OUT, "web32");
 const PART = 24 << 20;
-const MEM_MB = process.argv.includes("--mem-mb") ? +process.argv[process.argv.indexOf("--mem-mb") + 1] : +(process.env.UEW_LITE_MEM_MB || 3584);
+const MEM_MB = arg("--mem-mb") ? +arg("--mem-mb") : +(process.env.UEW_LITE_MEM_MB || 3584);
+
+if (!fs.existsSync(UEWBUILD)) die("uewbuild.exe not found. Run setup-from-game.bat (or --rebuild-tools) first.");
+if (!fs.existsSync(path.join(WEB, "index.html"))) die("main build not found in " + WEB + " - run setup-from-game.bat first.");
+const emsdk = findEmsdk();
+if (!emsdk) die("Emscripten SDK not found. Run setup-from-game.bat first, or pass --emsdk <dir> / set EMSDK.");
+const emccExe = path.join(emsdk, "upstream", "emscripten", "emcc.exe");
+const emcc = fs.existsSync(emccExe) ? emccExe : path.join(emsdk, "upstream", "emscripten", "emcc.bat");
+const nodeDir = findLastDir(path.join(emsdk, "node"), "node.exe");
+const pyBin = findLastDir(path.join(emsdk, "python"), "python.exe");
 
 const env = {
   ...process.env,
-  EMSDK,
-  EM_CONFIG: EMSDK + "/.emscripten",
-  EMSDK_PYTHON: EMSDK + "/python/3.13.3_64bit/python.exe",
-  PATH: [EMSDK, EMSDK + "/upstream/emscripten", EMSDK + "/node/24.19.0_64bit", process.env.PATH].join(";"),
+  EMSDK: emsdk,
+  EM_CONFIG: path.join(emsdk, ".emscripten"),
+  PATH: [emsdk, path.join(emsdk, "upstream", "emscripten"), nodeDir, process.env.PATH].filter(Boolean).join(path.delimiter),
 };
+if (pyBin) env.EMSDK_PYTHON = path.join(pyBin, "python.exe");
 
-const metaPath = OUT + "\\gen\\meta.c";
+const metaPath = path.join(OUT, "gen", "meta.c");
+if (!fs.existsSync(metaPath)) die("gen/meta.c not found in " + OUT + " - run setup-from-game.bat first.");
 const metaOrig = fs.readFileSync(metaPath, "utf8");
 const metaStat = fs.statSync(metaPath);
-if (!/GUEST_MEM_MB = \d+ull/.test(metaOrig)) { console.error("gen/meta.c: GUEST_MEM_MB not found"); process.exit(1); }
+if (!/GUEST_MEM_MB = \d+ull/.test(metaOrig)) die("gen/meta.c: GUEST_MEM_MB not found");
 
 const job = {
   out: OUT,
   runtime: RUNTIME,
-  emcc: "C:/Users/Hikari/emsdk/upstream/emscripten/emcc.exe",
+  emcc,
   opt: "-O2",
   simd: true,
   renderer: "webgpu",
@@ -40,10 +75,10 @@ const job = {
   cache_mb: 682,
   gpu_mb: 512,
   env: {
-    EMSDK,
-    EM_CONFIG: EMSDK + "/.emscripten",
-    EMSDK_PYTHON: EMSDK + "/python/3.13.3_64bit/python.exe",
-    PATH: [EMSDK, EMSDK + "/upstream/emscripten", EMSDK + "/node/24.19.0_64bit", process.env.PATH].join(";"),
+    EMSDK: emsdk,
+    EM_CONFIG: path.join(emsdk, ".emscripten"),
+    EMSDK_PYTHON: env.EMSDK_PYTHON || "",
+    PATH: env.PATH,
   },
   mem64: false,
   mem64_defines: [],
@@ -61,7 +96,7 @@ const job = {
   compile_jobs: 20,
   budget_mb: 5400,
 };
-const jobPath = ROOT + "\\scripts\\uewbuild-lite.json";
+const jobPath = path.join(ROOT, "scripts", "uewbuild-lite.json");
 fs.writeFileSync(jobPath, JSON.stringify(job, null, 1));
 
 let status = 1;

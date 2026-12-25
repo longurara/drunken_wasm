@@ -1,0 +1,4 @@
+[submodule "UEWASM"]
+	path = UEWASM
+	url = https://github.com/longurara/UEWASM.git
+	branch = main
