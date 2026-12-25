@@ -13,8 +13,9 @@ Ported by Hikari ([@longurara](https://github.com/longurara)).
 - `PORTING-NOTES.md` — full progress log (audio, RAM, save data, graphics fixes such as the black-portrait
   post-process workaround, perf profiling).
 - `play-pukey.bat` / `play-pukey-low.bat` — one-click launchers (local web server + browser).
-- `deploy-cloudflare.bat` / `scripts/cloudflare.js` — deploy the shell to a Cloudflare Worker (static assets) and the
-  heavy files to a public Cloudflare R2 bucket (see *Online / Cloudflare* below).
+- `deploy-cloudflare.bat` / `deploy-cloudflare-lite.bat` / `scripts/cloudflare.js` — deploy the shell to a
+  Cloudflare Worker (static assets) and the heavy files to a public Cloudflare R2 bucket (see *Online / Cloudflare*
+  below); `scripts/build-lite.js` builds the wasm32 "lite" variant for weak machines / older browsers.
 - `run-recomp.bat` / `run-uewbuild.bat` — full rebuild entry points.
 
 Game data and build output are **not** in this repository: `builds/`, `game-patched/` and the original game
@@ -42,6 +43,30 @@ In portrait a "rotate to landscape" screen is shown.
 - `?touchalpha=80` overlay opacity %, `?touchsize=1.2` control size, `?touchlook=100` look sensitivity %.
 - `?touchdebug=1` logs touch events/joystick to the console.
 
+## Two builds: main (memory64) and lite (memory32)
+
+The game needs ~2.8–3.7 GB of guest memory plus the runtime heap, so the main build uses 64-bit WebAssembly memory
+(`memory64`, ~4.5 GB wasm memory). That needs a browser with Memory64 and WebGPU:
+
+| Build | Wasm | Browser requirements | Heavy files | URL |
+| --- | --- | --- | --- | --- |
+| Main | wasm64 (`memory64`), guest 4096 MB | Chrome/Edge 133+, Firefox 134+, Safari 27.3+ (iOS 27.3+), WebGPU | R2 `wasm/` + `data/` | [redacted-url] |
+| Lite | wasm32 (`memory32`), guest 3584 MB, max wasm 4 GB | any browser with WebGPU: Chrome/Edge 113+, Firefox 141+, Safari 26+ / iOS 26+ | R2 `wasm32/` + shared `data/` | [redacted-url] |
+
+The web page checks WebGPU and (for the main build) Memory64 before downloading the wasm; if something is missing it
+shows a readable full-screen error instead of a black page (the main page offers a button to the lite build when
+WebGPU is present but Memory64 is not). Both builds still need ~3.9–4.5 GB of wasm linear memory, so phones/tablets
+with little RAM (especially Safari iOS, which limits a tab's memory) can still be killed by the OS even when the
+browser supports WebGPU. On iOS the lite build needs iOS 26+ (WebGPU) and enough RAM; the main build needs iOS 27.3+.
+
+Build / deploy the lite variant:
+
+- `node scripts/build-lite.js` — compiles `gen/` with wasm32 and guest memory 3584 MB into
+  `builds/PUKEY_GODDESS_SHOT_TRICK/web32` (`--mem-mb N` to change the guest memory; data files are shared with the
+  main build).
+- `node scripts/cloudflare.js all --lite` (or `deploy-cloudflare-lite.bat`) — uploads only the new `wasm32/` parts
+  to the existing R2 bucket and deploys the `pukey-goddess-lite` Worker.
+
 ## Online / Cloudflare (Worker + R2)
 
 `deploy-cloudflare.bat` (or `node scripts/cloudflare.js all`) publishes the port:
@@ -64,6 +89,7 @@ Cloudflare account (free tier: 10 GB storage, no egress fees; the data is ~1.7 G
 - `node scripts/cloudflare.js site` — only rebuild `deploy/cloudflare` and deploy the Worker.
 - `node scripts/cloudflare.js prepare --r2 <url>` — only write `deploy/cloudflare` for a given R2 URL (local tests).
 - `node scripts/cloudflare.js all` — both. After a rebuild run it again: only changed files are uploaded.
+- add `--lite` to any of the above for the wasm32 build (`web32/`, R2 `wasm32/`, Worker `pukey-goddess-lite`).
 
 Open the `workers.dev` URL on the phone/Chromebook (use `?lowq=1` on weak devices, or
 `?res=960x540&gpumb=256&lowq=1`). `r2.dev` URLs are meant for testing; for a production launch connect a custom

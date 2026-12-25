@@ -6,10 +6,12 @@
 //     serves them with Range support + CORS, so the browser streams 1 MB data blocks straight from R2.
 //
 // Usage:
-//   node scripts/cloudflare.js r2      [--bucket NAME] [--force]   create bucket, enable r2.dev + CORS, upload heavy files
-//   node scripts/cloudflare.js site    [--r2 URL] [--name WORKER]   build deploy/cloudflare and deploy to a Worker
-//   node scripts/cloudflare.js all     [--bucket NAME] [--name WORKER] [--force]   r2 then site
-//   node scripts/cloudflare.js prepare [--r2 URL]                  only write deploy/cloudflare (no network)
+//   node scripts/cloudflare.js r2      [--bucket NAME] [--force] [--lite]   create bucket, enable r2.dev + CORS, upload heavy files
+//   node scripts/cloudflare.js site    [--r2 URL] [--name WORKER] [--lite]   build deploy/cloudflare and deploy to a Worker
+//   node scripts/cloudflare.js all     [--bucket NAME] [--name WORKER] [--force] [--lite]   r2 then site
+//   node scripts/cloudflare.js prepare [--r2 URL] [--lite]                  only write deploy/cloudflare (no network)
+// --lite deploys the wasm32 build (builds/PUKEY_GODDESS_SHOT_TRICK/web32 -> wasm32/ in R2, Worker pukey-goddess-lite);
+// it shares the data/ objects, R2 bucket and CORS with the main build.
 //
 // Wrangler is called through whatever `npx wrangler` copy is already cached (run `npx wrangler login` once).
 // Uploads are skipped when the local file's md5 matches deploy/r2-upload.json (use --force to re-upload everything).
@@ -22,13 +24,16 @@ const { spawn } = require("child_process");
 
 const ROOT = path.resolve(__dirname, "..");
 const WEB = path.join(ROOT, "builds", "PUKEY_GODDESS_SHOT_TRICK", "web");
+const WEB_LITE = path.join(ROOT, "builds", "PUKEY_GODDESS_SHOT_TRICK", "web32");
 const DEPLOY = path.join(ROOT, "deploy");
 const SITE = path.join(DEPLOY, "cloudflare");
+const SITE_LITE = path.join(DEPLOY, "cloudflare-lite");
 const CFG = path.join(DEPLOY, "cloudflare-r2.json");
 const MANIFEST = path.join(DEPLOY, "r2-upload.json");
 const CORS = path.join(DEPLOY, "r2-cors.json");
 const BUCKET_DEFAULT = "pukey-goddess-data";
 const WORKER_DEFAULT = "pukey-goddess-shot-trick";
+const WORKER_LITE = "pukey-goddess-lite";
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const clean = s => String(s).replace(/\x1b\[[0-9;]*m/g, "").replace(/\r/g, "");
@@ -125,12 +130,14 @@ function setupR2(bucket) {
   })();
 }
 
-function uploadList() {
+function uploadList(lite) {
   const items = [];
-  for (const f of fs.readdirSync(WEB)) {
+  const wasmDir = lite ? WEB_LITE : WEB, prefix = lite ? "wasm32/" : "wasm/";
+  if (!fs.existsSync(path.join(wasmDir, "game.js"))) throw new Error("no build at " + wasmDir + (lite ? " (run `node scripts/build-lite.js` first)" : " (run the build first)"));
+  for (const f of fs.readdirSync(wasmDir)) {
     if (/^game\.wasm(\.\d+)?$/.test(f)) {
       items.push({
-        key: "wasm/" + f, src: path.join(WEB, f), ct: "application/wasm",
+        key: prefix + f, src: path.join(wasmDir, f), ct: "application/wasm",
         cc: "public, max-age=31536000, immutable",
       });
     }
@@ -151,9 +158,8 @@ function uploadList() {
   return items;
 }
 
-async function uploadAll(bucket, force) {
-  if (!fs.existsSync(path.join(WEB, "index.html"))) throw new Error("no build at " + WEB + " (run the build first)");
-  const items = uploadList();
+async function uploadAll(bucket, force, lite) {
+  const items = uploadList(lite);
   let man = { bucket, files: {} };
   try {
     const old = JSON.parse(fs.readFileSync(MANIFEST, "utf8"));
@@ -214,50 +220,58 @@ async function checkR2(url) {
   console.log("[r2] WARN: check did not see 206 + CORS yet; a new bucket / CORS policy can take ~30 s to propagate.");
 }
 
-function prepareSite(r2) {
+function prepareSite(r2, lite) {
   if (!r2) throw new Error("R2 URL unknown (run the r2 step first or pass --r2 URL)");
   r2 = String(r2).replace(/\/+$/, "");
   if (!/^https?:\/\//.test(r2)) throw new Error("bad R2 URL: " + r2);
-  if (!fs.existsSync(path.join(WEB, "index.html"))) throw new Error("no build at " + WEB);
-  let html = fs.readFileSync(path.join(WEB, "index.html"), "utf8");
+  const web = lite ? WEB_LITE : WEB, site = lite ? SITE_LITE : SITE;
+  if (!fs.existsSync(path.join(web, "index.html"))) throw new Error("no build at " + web + (lite ? " (run `node scripts/build-lite.js` first)" : ""));
+  let html = fs.readFileSync(path.join(web, "index.html"), "utf8");
   const numOf = f => (f.includes(".") ? parseInt(f.split(".").pop(), 10) : -1);
-  const wasm = fs.readdirSync(WEB).filter(f => /^game\.wasm(\.\d+)?$/.test(f)).sort((a, b) => numOf(a) - numOf(b));
-  if (!wasm.length) throw new Error("no game.wasm parts in " + WEB);
-  // build tag: changes whenever game.js, data/index.txt or a wasm part changes; wasm URLs carry it so a rebuild
-  // never mixes old cached parts with a new game.js
-  const h = crypto.createHash("sha1");
-  h.update(fs.readFileSync(path.join(WEB, "game.js")));
-  try { h.update(fs.readFileSync(path.join(WEB, "data", "index.txt"))); } catch (e) {}
+  const wasm = fs.readdirSync(web).filter(f => /^game\.wasm(\.\d+)?$/.test(f)).sort((a, b) => numOf(a) - numOf(b));
+  if (!wasm.length) throw new Error("no game.wasm parts in " + web);
+  // wasm URLs only change when the wasm bytes change (so a JS-only rebuild doesn't re-download 600 MB of parts)
+  const wh = crypto.createHash("sha1");
   for (const f of wasm) {
-    const s = fs.statSync(path.join(WEB, f));
-    h.update(`${f}:${s.size}:${Math.round(s.mtimeMs)};`);
+    const p = path.join(web, f);
+    wh.update(`${f}:${fs.statSync(p).size}:`);
+    wh.update(fs.readFileSync(p));
   }
-  const ver = h.digest("hex").slice(0, 10);
-  const parts = wasm.map(f => `${r2}/wasm/${f}?v=${ver}`);
+  const ver = wh.digest("hex").slice(0, 10);
+  const prefix = lite ? "wasm32" : "wasm";
+  const parts = wasm.map(f => `${r2}/${prefix}/${f}?v=${ver}`);
   if (!/const parts = \[[^\]]*\];/.test(html)) throw new Error("index.html: parts list not found (shell template changed?)");
   html = html.replace(/const parts = \[[^\]]*\];/, () => "const parts = " + JSON.stringify(parts) + ";");
   if (!/var Module = \{\r?\n/.test(html)) throw new Error("index.html: Module block not found (shell template changed?)");
   html = html.replace(/var Module = \{\r?\n/, m => m + `    uewDataUrl: ${JSON.stringify(r2 + "/data/")},\n`);
+  if (lite && !/window\.uewMem32/.test(html)) {
+    // wasm32 build: skip the Memory64 requirement in the preflight, keep the WebGPU one
+    const m = /<script>\s*\r?\n\s*\/\/ Hard requirements checked before game\.js/;
+    if (!m.test(html)) throw new Error("index.html: preflight block not found");
+    html = html.replace(m, x => '<script>window.uewMem32 = true;</script>\n' + x);
+  }
 
-  fs.rmSync(SITE, { recursive: true, force: true });
-  fs.mkdirSync(SITE, { recursive: true });
-  fs.writeFileSync(path.join(SITE, "index.html"), html);
-  fs.copyFileSync(path.join(WEB, "game.js"), path.join(SITE, "game.js"));
-  fs.copyFileSync(path.join(WEB, "favicon.ico"), path.join(SITE, "favicon.ico"));
-  fs.writeFileSync(path.join(SITE, "_headers"),
+  fs.rmSync(site, { recursive: true, force: true });
+  fs.mkdirSync(site, { recursive: true });
+  fs.writeFileSync(path.join(site, "index.html"), html);
+  fs.copyFileSync(path.join(web, "game.js"), path.join(site, "game.js"));
+  fs.copyFileSync(path.join(web, "favicon.ico"), path.join(site, "favicon.ico"));
+  fs.writeFileSync(path.join(site, "_headers"),
     "/*\n  Cross-Origin-Opener-Policy: same-origin\n  Cross-Origin-Embedder-Policy: require-corp\n");
-  fs.writeFileSync(path.join(DEPLOY, "cloudflare-site.json"), JSON.stringify({ r2, ver, parts: parts.length }, null, 2));
-  console.log(`[site] prepared ${path.relative(ROOT, SITE)}  (${wasm.length} wasm parts, build ${ver}, data ${r2}/data/)`);
+  fs.writeFileSync(path.join(DEPLOY, lite ? "cloudflare-site-lite.json" : "cloudflare-site.json"),
+    JSON.stringify({ r2, ver, parts: parts.length, lite: !!lite }, null, 2));
+  console.log(`[site${lite ? "-lite" : ""}] prepared ${path.relative(ROOT, site)}  (${wasm.length} wasm parts, build ${ver}, ${prefix}/ + data ${r2}/data/)`);
   return ver;
 }
 
-async function deploySite(worker) {
+async function deploySite(worker, lite) {
   const who = await runWrangler(["whoami"]);
   if (who.code !== 0) {
     throw new Error("wrangler is not logged in to Cloudflare. Run this once, then retry:\n  npx wrangler login");
   }
-  console.log(`[worker] deploying ${path.relative(ROOT, SITE)} as Worker "${worker}" (static assets) ...`);
-  const d = await runWrangler(["deploy", "--name", worker, "--assets", SITE, "--compatibility-date", "2026-12-25"]);
+  const site = lite ? SITE_LITE : SITE;
+  console.log(`[worker] deploying ${path.relative(ROOT, site)} as Worker "${worker}" (static assets) ...`);
+  const d = await runWrangler(["deploy", "--name", worker, "--assets", site, "--compatibility-date", "2026-12-25"]);
   if (d.code !== 0) throw new Error("Worker deploy failed:\n" + tail(d.out));
   const txt = clean(d.out);
   console.log(tail(txt, 14).trim());
@@ -267,7 +281,7 @@ async function deploySite(worker) {
 }
 
 function usage() {
-  console.log("usage: node scripts/cloudflare.js <r2|site|all|prepare> [--bucket NAME] [--name WORKER] [--r2 URL] [--force]");
+  console.log("usage: node scripts/cloudflare.js <r2|site|all|prepare> [--bucket NAME] [--name WORKER] [--r2 URL] [--force] [--lite]");
 }
 
 (async () => {
@@ -282,25 +296,26 @@ function usage() {
     if (v !== undefined && !v.startsWith("--")) { opt[k] = v; i++; } else opt[k] = true;
   }
   if (!["r2", "site", "all", "prepare"].includes(cmd)) { usage(); process.exit(1); }
+  const lite = !!opt.lite;
   const bucket = opt.bucket || BUCKET_DEFAULT;
-  const worker = opt.name || opt.project || WORKER_DEFAULT;
+  const worker = opt.name || opt.project || (lite ? WORKER_LITE : WORKER_DEFAULT);
   let r2 = typeof opt.r2 === "string" ? opt.r2 : null;
 
   if (cmd === "prepare") {
-    prepareSite(r2 || loadCfg());
+    prepareSite(r2 || loadCfg(), lite);
     return;
   }
   if (cmd === "r2" || cmd === "all") {
     const url = await setupR2(bucket);
     fs.mkdirSync(DEPLOY, { recursive: true });
     fs.writeFileSync(CFG, JSON.stringify({ bucket, url }, null, 2));
-    await uploadAll(bucket, !!opt.force);
+    await uploadAll(bucket, !!opt.force, lite);
     await checkR2(url);
     r2 = url;
   }
   if (cmd === "site" || cmd === "all") {
-    prepareSite(r2 || loadCfg());
-    await deploySite(worker);
+    prepareSite(r2 || loadCfg(), lite);
+    await deploySite(worker, lite);
   }
 })().catch(e => {
   console.error("\nERROR: " + e.message);
