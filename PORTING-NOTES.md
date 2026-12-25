@@ -3,7 +3,7 @@
 ## Results
 
 - The original `D:\02_Projects\drunken-web\PUKEY_GODDESS_SHOT_TRICK` **was not modified**.
-- Web build: `builds\PUKEY_GODDESS_SHOT_TRICK\web` (WebGPU, wasm64, **4096 MB** game memory, 25 parts ~596 MB wasm, package ~1.69 GB).
+- Web build: `builds\PUKEY_GODDESS_SHOT_TRICK\web` (WebGPU, **wasm32**, 3584 MB game memory, 22 parts ~506.6 MiB wasm, package ~1.6 GB). The earlier wasm64 build (4096 MB, 25 parts) was dropped — see the last section.
 - One-click launch: `play-pukey.bat` (default, original game quality) or `play-pukey-low.bat` (weak machines / Chromebook: `?res=960x540&gpumb=256&lowq=1` — renders at 960×540, low texture budget, scalability low + keeps EyeAdaptation/Tonemapper so dark rooms don't go black).
 - Optional queries: `?lowq=1` = low, `?lowq=med` = medium (overrides the virtual `GameUserSettings.ini`/`Scalability.ini`); `?gpumb=256`, `?res=960x540`.
 - The credit line `Ported by Hikari (@longurara)` is shown in the bottom-left corner of every screen (template `UEWASM\rustlift\src\bin\web\shell.html`, injected into `index.html` at build time).
@@ -20,7 +20,7 @@ UE 5.8 uses `MallocBinned3`, which reserves 48 GB of VA upfront (48 size classes
 
 - Copies the original exe to `game-patched` and patches 12 bytes at fixed offsets (verifying the original bytes `ffffff7f`).
 - Result: guest memory peak reduced 7447 → **2833 MB**; wasm heap reduced 8745 → **4649 MB** (thanks to the `--mem-mb 4096` build).
-- If you re-run `run-recomp.bat`: it calls `recomp ... --mem64 --mem-mb 4096 --mem-limit-gb 6 --progress` so that `gen\meta.c` has `GUEST_MEM_MB = 4096`.
+- If you re-run `run-recomp.bat`: it is an alias of `setup-from-game.bat`, which calls `recomp ... --mem-mb 3584 --mem-limit-gb 6 --progress` (wasm32) so that `gen\meta.c` has `GUEST_MEM_MB = 3584`. (Older revisions used `--mem64 --mem-mb 4096`.)
 
 ### 2. D3D11 RHI on WebGPU
 
@@ -67,7 +67,7 @@ UE 5.8 uses the `AudioMixerWasapi` module by default; the port forces `AudioMixe
 - `UEWASM\rustlift\src\bin\web\shell.html`: credit line.
 - `scripts\patch-exe.js`: exe patch (0x03FFFFFF).
 - `scripts\rebuild-fast.js`: fast incremental build (`UEW_THREADS=coop|real`, `UEW_MEM_MB`).
-- `run-recomp.bat`: full re-lift + build (`--mem64 --mem-mb 4096 --mem-limit-gb 6`).
+- `run-recomp.bat`: alias of `setup-from-game.bat` (full re-lift + wasm32 build, `--mem-mb 3584 --mem-limit-gb 6`).
 
 ## Rebuild
 
@@ -176,6 +176,8 @@ Debug: add `&mfdebug=1` to see Media Foundation/WebCodecs logs; `&audiodebug=1` 
 
 ## iOS black screen + "lite" wasm32 (memory32) build for weak machines
 
+*Historical — the wasm32 "lite" build described here became the only build; the wasm64 main build was dropped (see the last section).*
+
 - **Cause of the iOS black screen**: the main build is built with wasm64 (`mem64: true`, `UEW_MEM64`, guest 4096 MB) and therefore requires WebAssembly **Memory64**. iOS Safari only supports Memory64 from **iOS 27.3 / Safari 27.3 (14/12/2026)** (WebGPU has been available since iOS 26). On older iOS, after the wasm code finishes downloading, compile/instantiate fails; previously the error only showed as a 13px line of text in the bottom-left corner, so it looked like a black screen. Also, the game needs ~4–4.5 GB of wasm memory, so iOS Safari may even kill the tab if RAM is short.
 - **Shell diagnostics improvements** (`shell.html`, `mem64-check.html`, `uew_webgpu.js`; `uewbuild.exe` rebuilt):
   - Preflight before downloading wasm: checks WebGPU (`navigator.gpu`) + Memory64 (`WebAssembly.validate` on a memory64 wasm snippet) → if missing, shows a full-screen error overlay, large text, in Vietnamese, with the UA, and **does not wastefully download 600 MB**. If Memory64 is missing but WebGPU is present → shows an "Open lite build (wasm32) →" button pointing to the lite Worker.
@@ -197,10 +199,9 @@ Debug: add `&mfdebug=1` to see Media Foundation/WebCodecs logs; `&audiodebug=1` 
   3. mirrors the game into `game-patched\PUKEY_GODDESS_SHOT_TRICK` with hardlinks (copy fallback), skipping the exe, and runs `scripts/patch-exe.js` to write a fresh patched exe (original game folder untouched — verified MD5 unchanged);
   4. copies the prebuilt tools from `UEWASM\tools` into `UEWASM\rustlift\target\release` (`--rebuild-tools` builds them with cargo instead; adds msys64 clang64 to PATH for the gnullvm toolchain);
   5. finds the Emscripten SDK (`--emsdk`, `UEWASM_EMSDK`/`EMSDK`, `%USERPROFILE%\emsdk`, `<repo>\emsdk`) and, if missing, runs `uewasm-cli install-emsdk` (about 2.5 GB, one time);
-  6. runs `uewasm-cli recomp <game-patched> -o builds\PUKEY_GODDESS_SHOT_TRICK -y --mem64 --mem-mb 4096 --mem-limit-gb 6 --progress --emsdk <dir>` (lift + compile + link + pack + shell, ~8–10 min);
-  7. with `--lite`, runs `scripts/build-lite.js --emsdk <dir>` to also produce `web32`.
-  Options: `--check` (validates and prints the plan), `--prepare-only` (tools + game-patched only), `--force-mirror`, `--rebuild-tools`, `--lite`, `--emsdk <dir>`, `--help`. Tested locally: `--check` with game root and inner folder, `--prepare-only` (0.3 s, source exe unchanged), `--help`, and the `.bat` with folder argument and piped prompt.
-- **Portable scripts / cleanup**: `scripts/build-lite.js` and `scripts/rebuild-fast.js` no longer hardcode `D:\02_Projects\drunken-web` or the emsdk path (repo-relative paths, auto-detect emsdk, `--emsdk` override); `run-recomp.bat` is now an alias for `setup-from-game.bat`; removed stale generated/tracked files `run-uewbuild.bat`, `uewbuild-pukey.json`, `scripts/uewbuild-compile.json` (the last two are regenerated locally and gitignored, along with `/emsdk/`).
+  6. runs `uewasm-cli recomp <game-patched> -o builds\PUKEY_GODDESS_SHOT_TRICK -y --mem-mb 3584 --mem-limit-gb 6 --progress --emsdk <dir>` (lift + compile + link + pack + shell, wasm32, ~8–10 min).
+  Options: `--check` (validates and prints the plan), `--prepare-only` (tools + game-patched only), `--force-mirror`, `--rebuild-tools`, `--emsdk <dir>`, `--help` (the `--lite` option was removed when wasm32 became the only build). Tested locally: `--check` with game root and inner folder, `--prepare-only` (0.3 s, source exe unchanged), `--help`, and the `.bat` with folder argument and piped prompt.
+- **Portable scripts / cleanup**: `scripts/rebuild-fast.js` (and the since-removed `scripts/build-lite.js`) no longer hardcode `D:\02_Projects\drunken-web` or the emsdk path (repo-relative paths, auto-detect emsdk, `--emsdk` override); `run-recomp.bat` is now an alias for `setup-from-game.bat`; removed stale generated/tracked files `run-uewbuild.bat`, `uewbuild-pukey.json`, `scripts/uewbuild-compile.json` (the last two are regenerated locally and gitignored, along with `/emsdk/`).
 - All user-facing text (preflight/error overlay, WebGPU errors, touch rotate prompt, all `.bat` messages) is English; `PORTING-NOTES.md` translated to English as well.
 - **Fresh-clone end-to-end test**: `git clone --recursive https://github.com/longurara/drunken_wasm.git` into `D:\02_Projects\_drunken_clone_test` brought the `UEWASM` submodule (tools included). Running `node scripts/setup-from-game.js "D:\02_Projects\drunken-web\PUKEY_GODDESS_SHOT_TRICK"` in the clone copied the 6 prebuilt tools, hardlinked the 25 game files into `game-patched` and patched the exe (0.2 s), found `C:\Users\Hikari\emsdk`, and ran a complete fresh `uewasm-cli recomp` in **588 s** producing `builds\PUKEY_GODDESS_SHOT_TRICK\web` (25 wasm parts + 87 data files, 1.69 GB). `uewasm-cli test` on that fresh build (`reports/setup-clone-test`, 55 s, `lowq=1`): `passed=true`, fps 55.3, 0 page errors.
 - The fresh build's `index.html` initially lacked the Memory64/WebGPU preflight: `uewbuild shell` replaced `GAME_JS_TAG + "\n"` but a Windows checkout of `shell.html` has CRLF line endings, so the replacement silently did nothing (same reason the old manual build index had no check). Fixed `uewbuild.rs` to replace `GAME_JS_TAG` itself (plus a missing-tag error); verified with a CRLF shell job that the preflight and `if (window.uewEnvOk) document.write(...)` loader are inserted. Tools refreshed in `UEWASM/tools` (`17aaa02`).
@@ -223,4 +224,34 @@ Goal: make the port smoother without sacrificing any visuals (same passes, same 
   3. **Binary begin-pass and clear calls (`uew_webgpu.js` + `gpu_wgpu.c`)**: C no longer formats JSON strings per render pass/clear; `ensure_pass` packs a small int32 array (`uewg_begin_pass_bin`), and clears call `uewg_clear_color` / `uewg_clear_depth` with numeric args; JS builds the same descriptor objects and keeps the pass descriptor cache (`passCache`, validated against live view objects). Removes `snprintf`/`UTF8ToString`/`JSON.parse` from the 87-pass/clear hot path. Result (`reports/opt-bin-1`): overall 36.9 fps; heavy window 36.0–38.6 fps (~36.5), 27.3 ms; RHI 7.5, Render 7.5, Worker 4.4, Game 3.9; passes/draws unchanged (87 / 804), 0 errors/traps.
   4. **JS draw micro-optimizations**: single bind-group loop (validate + set with cached state), `HEAPU32` local, reused per-pass state object (reset arrays instead of allocating on every pass). Final run (`reports/opt-final-1`, 242 s): overall **39.2 fps**, 0 errors/traps/watchdog, passes/draws unchanged; `reports/opt-femme-check` (214 s, `test-femme-fix.ps1`): `passed=true`, 36.2 fps, 0 page errors, bar/tutorial scene renders identically with all shadows/effects intact.
   5. **Diagnostics added**: `?gputime=1` (avg ms/frame in JS `present`/`draw`/`pass`/`write`/`clear`, e.g. 87-pass scene: draw 1.5 ms, pass 0.7 ms, write 0.4 ms before binary pass/clear), `?perfidle=1` (last-frame idle breakdown; idle is almost entirely “next browser frame” rAF wait, 1.4–6.8 ms on frames, avg ~2–3 ms), `?gpuhitch=1` (per-frame `onSubmittedWorkDone` hitch log now opt-in; it used to create a promise every frame), `?passlimit=N`, `?cvars=`.
-- **Final state**: main build `builds/PUKEY_GODDESS_SHOT_TRICK/web` (wasm 585.5 MiB, 25 parts) and lite `web32` rebuilt; both Workers and R2 `wasm/` + `wasm32/` updated; Cloudflare URLs unchanged. MEM32ADDR is baked into `uewasm-cli` (tools/uewasm-cli.exe refreshed in UEWASM commit `3af2d54`) so fresh clones built by `setup-from-game.bat` get the optimizations automatically.
+- **Final state**: (at the time) main build `builds/PUKEY_GODDESS_SHOT_TRICK/web` (wasm 585.5 MiB, 25 parts) and lite `web32` rebuilt; both Workers and R2 `wasm/` + `wasm32/` updated; Cloudflare URLs unchanged. MEM32ADDR is baked into `uewasm-cli` (tools/uewasm-cli.exe refreshed in UEWASM commit `3af2d54`) so fresh clones built by `setup-from-game.bat` get the optimizations automatically. Superseded by the wasm32-only switch below.
+
+## Switch to wasm32 only, audio stutter fix, download-all data, scene transitions
+
+### wasm32 is now the only build (wasm64 dropped)
+
+- The wasm64 (Memory64) main build was removed at the user's request; the wasm32 build (guest **3584 MB**, max wasm 4 GB, **22 parts, 506.6 MiB wasm**, Emscripten `-sMAXIMUM_MEMORY=4GB`) is now the single build in `builds\PUKEY_GODDESS_SHOT_TRICK\web` (87 data files, 1091.4 MB of real game data + 176.9 MB stub placeholders listed in `data/index.txt`). `web32/` is gone; `builds\...\web_m64bak` was a temporary rename and was deleted.
+- `scripts/setup-from-game.js`: `recomp ... --mem-mb 3584 --mem-limit-gb 6 --progress --emsdk <dir>` (no `--mem64`, no `--lite` option; help text updated). `scripts/rebuild-fast.js`: wasm32 incremental build (`mem64:false`, job file `scripts/uewbuild-fast.json`). `scripts/cloudflare.js`: R2 wasm prefix is `wasm32/`. Deleted `scripts/build-lite.js` and `deploy-cloudflare-lite.bat` (they assumed a separate mem64 main build + web32 lite variant).
+- `rustlift/src/bin/uewbuild.rs`: for wasm32 builds `uewbuild shell` now always inserts the preflight (`WebGPU`, Memory64 check bypassed via `<script>window.uewMem32 = true;</script>`) and the `if (window.uewEnvOk) document.write(...)` game.js loader (previously inserted only for mem64; CRLF-safe). Verified with a mem32 shell test (`preflight=True mem32flag=True loader=True`).
+- R2 cleanup: all 25 old `wasm/game.wasm.N` (wasm64) objects were deleted from `pukey-goddess-data` and pruned from `deploy/r2-upload.json` (r2.dev's immutable edge cache may still answer the old URLs for a while; nothing references them). R2 now holds 109 objects / 1598.0 MB (`wasm32/` 22 parts 506.6 MB + shared `data/` 87 files). Both Workers (`pukey-goddess-shot-trick` and the alias `pukey-goddess-lite`) serve the same wasm32 shell (build tag `6dd0fd597b`, `window.uewMem32 = true`, R2 data URL); curl checks: `wasm32/game.wasm.0` → 206, `application/wasm`, `Access-Control-Allow-Origin: *`; Worker headers `cross-origin-opener-policy: same-origin` + `cross-origin-embedder-policy: require-corp`; remote `game.js` contains the preload button, `latencyHint: "playback"` and binary clear/pass calls.
+- Test of the wasm32 build (`reports/wasm32-final-1`, 242 s, `lowq=1&perf=1&audiodebug=1`): `passed=true`, **40.5 fps**, mem peak 2876 MB, wasm 3961 MB, 0 page errors / traps / watchdog, heavy window 40–50 fps.
+
+### Audio stutter fix (queue target + playback latency hint)
+
+- **Diagnosis** (`reports/audio-diag-1`, 165 s, `lowq=1&audiodebug=1`; telemetry added to the worklet and `uew_host.js`): `hle_xaudio.c` kept only **100 ms** queued (`host_audio_queued() < RATE / 10`) and the AudioContext used `latencyHint: "interactive"`. During main-thread stalls (startup, shader compiles, Electra video frames) the worklet ran dry: cumulative empty samples `e` jumped to 243936 (~4.5 s) at startup, then +3264 (~68 ms) at t≈96.5 s and +7744 (~161 ms) at t≈106.5 s; `[xaudio]` logged 4/3/1/1 underruns in early 10 s windows with mixer gaps up to 4439 ms.
+- **Fix**:
+  - `UEWASM/runtime/hle_xaudio.c`: `audio_target_frames()` = `?audioq=MS` (50–2000, default **250 ms** → 12000 frames at 48 kHz); the audio thread fills up to that target (up to `target / PASS + 2` passes per wake) and `wo_loop` (waveOut) uses the same target. Startup still produces silent frames while the engine boots, but 100–250 ms transition/shader/video hitches no longer drain the queue.
+  - `UEWASM/runtime/web/uew_host.js`: AudioContext `latencyHint: "playback"`; worklet telemetry (`frames`, cumulative `empty` samples, queue length, message count, `currentTime`) posted to the main thread every 4800 frames and logged every 5 s only with `?audiodebug=1` (`[audio] state=... queued=...ms base=...ms pushed=... worklet={...}`); no logging by default.
+- **Verified** (`reports/wasm32-final-1`, 242 s): worklet `e` = 8704 at 5 s → 121440 at 10 s → 129120 at 15 s (startup only), then **unchanged for all remaining 44 samples** (t=20…235 s); `queued` steady 231–240 ms, worklet queue 24–25 chunks (~250 ms); `[xaudio]` underruns only in the first two startup windows (3 underruns / 2595 ms gap, 1 / 438 ms), **none** during nearly 4 minutes of play; 40.5 fps overall.
+
+### Download all game data (`uew_files.js` button, `?full=1`)
+
+- The game streams data blocks from R2 on demand; without preloading, scene changes can pause on missing downloads. New top-center button **Download all game data (1091 MB)**:
+  - `F.preloadAll()` groups consecutive blocks of the same 16 MB part into Range requests up to 8 MB (about 140 requests for 1.09 GB), 4 parallel workers, 4 retries with backoff, inflates deflate blocks exactly like the on-demand path, stores them in the block cache; progress `F.fullDone / F.totalBytes` updates the button (`Loading full game data... X / 1091 MB` → `Full game data ready (1091 MB)` / retry on error).
+  - `F.enableFullCache()` raises `cacheMax` to total + 64 MB (1155 MB) so preloaded blocks are never evicted; `F.startPreload()` remembers the choice in `localStorage` (`uewFull=1`); `?full=1` auto-starts, `?full=0` hides the button and clears the remembered choice; real data = stub-excluded files only.
+  - `uew_host.js`: the touch handler ignores touches whose target is `#uewFullBtn` so tapping the button on mobile does not also click in the game.
+- Test (`reports/full-preload-1`, 75 s, `lowq=1&full=1`): button 0 → loading → `Full game data ready (1091 MB)`; logs `[files] full game data loaded: 1091 MB in cache (1091 MB of game data)`, cache `1091 MB of 1155 MB`, 0 MB refetched, `passed=true`, **59.5 fps**, mem peak 2824 MB, 0 page errors.
+
+### Scene transition lag
+
+- Transition hitches in the logs come from three sources: on-demand data downloads (now removed by **Download all game data** / `?full=1`), shader/pipeline creation (`[hitch] 138 ms frame: 2 new shaders, 2 new pipelines`) and Electra video decoding during movie transitions (`ElectraPlayer::Video decoder 64 ms`, ~100–140 ms frames), plus the original startup hitch and memory pressure of the old wasm64 build. The wasm32-only build (lower wasm size/memory, 32-bit addressing) plus the full-data preload and the 250 ms audio queue remove the download component, soften the hitches and keep audio continuous through them; no visual settings were changed. A full fresh wasm32 recomp test from the patched game (`recomp ... --mem-mb 3584 ...`) is recorded in `reports/recomp-wasm32-test.log`.

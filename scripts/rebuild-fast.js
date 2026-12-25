@@ -1,6 +1,7 @@
-// Fast iteration build: recompiles changed gen C files + runtime with uewbuild (incremental) and re-splits game.wasm.
-// Usage: node scripts/rebuild-fast.js [--emsdk <dir>]
-// (Only for an existing full build made by setup-from-game.bat; on a fresh clone run setup-from-game.bat first.)
+// Fast iteration build: recompiles changed gen C files + runtime with uewbuild (incremental) as a wasm32 build
+// (3584 MB guest memory) and re-splits game.wasm into builds/PUKEY_GODDESS_SHOT_TRICK/web.
+// Usage: node scripts/rebuild-fast.js [--emsdk <dir>]   (after a full build made by setup-from-game.bat)
+// Environment: UEW_OPT (-O2 default), UEW_MEM_MB (3584), UEW_EXTRA_CFLAGS, UEW_TIMES
 const fs = require("fs");
 const cp = require("child_process");
 const path = require("path");
@@ -30,7 +31,7 @@ const ROOT = path.resolve(__dirname, "..");
 const OUT = path.join(ROOT, "builds", "PUKEY_GODDESS_SHOT_TRICK");
 const RUNTIME = path.join(ROOT, "UEWASM", "runtime");
 const UEWBUILD = path.join(ROOT, "UEWASM", "rustlift", "target", "release", "uewbuild.exe");
-const WEB = path.join(OUT, process.env.UEW_WEB_NAME || "web");
+const WEB = path.join(OUT, "web");
 const PART = 24 << 20;
 
 const emsdkCands = [arg("--emsdk"), process.env.UEWASM_EMSDK, process.env.EMSDK, path.join(os.homedir(), "emsdk"), path.join(ROOT, "emsdk")];
@@ -41,6 +42,8 @@ const emcc = fs.existsSync(emccExe) ? emccExe : path.join(emsdk, "upstream", "em
 const nodeDir = findLastDir(path.join(emsdk, "node"), "node.exe");
 const pyBin = findLastDir(path.join(emsdk, "python"), "python.exe");
 if (!fs.existsSync(UEWBUILD)) die("uewbuild.exe not found. Run setup-from-game.bat first.");
+if (!fs.existsSync(path.join(OUT, "gen", "meta.c"))) die("gen/meta.c not found. Run setup-from-game.bat first.");
+if (!fs.existsSync(path.join(WEB, "index.html"))) die("web/index.html not found. Run setup-from-game.bat first.");
 
 const env = {
   ...process.env,
@@ -57,7 +60,7 @@ const job = {
   opt: process.env.UEW_OPT || "-O2",
   simd: true,
   renderer: "webgpu",
-  threads: process.env.UEW_THREADS || "coop",
+  threads: "coop",
   cache_mb: 682,
   gpu_mb: 512,
   env: {
@@ -66,15 +69,15 @@ const job = {
     EMSDK_PYTHON: env.EMSDK_PYTHON || "",
     PATH: env.PATH,
   },
-  mem64: true,
-  mem64_defines: ["UEW_MEM64"],
-  mem_mb: +(process.env.UEW_MEM_MB || 4096),
+  mem64: false,
+  mem64_defines: [],
+  mem_mb: +(process.env.UEW_MEM_MB || 3584),
   lto: false,
-  extra_cflags: (process.env.UEW_MEM64ADDR || +(process.env.UEW_MEM_MB || 4096) > 4096) ? [] : ["-DUEW_MEM32ADDR"],
+  extra_cflags: (process.env.UEW_EXTRA_CFLAGS || "").split(/\s+/).filter(Boolean),
   debug_panel: true,
   names: false,
   wasm_opt: !!process.env.UEW_WASM_OPT,
-  web_name: process.env.UEW_WEB_NAME || "web",
+  web_name: "web",
   game_files: true,
   backend_script: "",
   node_fs: false,
@@ -82,7 +85,7 @@ const job = {
   compile_jobs: 20,
   budget_mb: 5400,
 };
-const jobPath = path.join(ROOT, "scripts", "uewbuild-compile.json");
+const jobPath = path.join(ROOT, "scripts", "uewbuild-fast.json");
 fs.writeFileSync(jobPath, JSON.stringify(job, null, 1));
 
 const t0 = Date.now();
@@ -104,14 +107,12 @@ if (fs.existsSync(wasmPath)) {
   const idxPath = path.join(WEB, "index.html");
   let html = fs.readFileSync(idxPath, "utf8");
   html = html.replace(/const parts = \[[^\]]*\];/, () => "const parts = " + JSON.stringify(parts) + ";");
-  if (!/window\.uewMem64Ok/.test(html) && !/Hard requirements checked before game\.js/.test(html)) {
-    // older shell without the preflight block: keep the old memory64 gate
-    html = html.replace("<script src=\"game.js\"></script>",
-      '<script>window.uewMem64Ok = WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,5,3,1,4,1]));</script>\n' +
-      '<script>if (window.uewMem64Ok) document.write(\'<script src="game.js"><\\/script>\');</script>');
+  if (!/window\.uewMem32\s*=\s*true/.test(html)) {
+    const m = /<script>\s*\r?\n\s*\/\/ Hard requirements checked before game\.js/;
+    if (m.test(html)) html = html.replace(m, x => '<script>window.uewMem32 = true;</script>\n' + x);
   }
   fs.writeFileSync(idxPath, html);
-  console.log("split into", parts.length, "parts, wasm", (data.length / 1048576).toFixed(1), "MB");
+  console.log("split into", parts.length, "parts, wasm", (data.length / 1048576).toFixed(1), "MB (wasm32, guest", job.mem_mb, "MB)");
 } else {
   console.error("no game.wasm produced");
   process.exit(1);

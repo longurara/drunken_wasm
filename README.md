@@ -9,16 +9,14 @@ Ported by Hikari ([@longurara](https://github.com/longurara)).
 - `UEWASM/` — the WASM runtime and Rust tools used by the port (lifted x86-64 → WebAssembly, WebGPU backend, HLE
   shims for XAudio2 / Media Foundation, save and file-system shims). Tracked as a git submodule pointing to
   https://github.com/longurara/UEWASM; prebuilt Windows x64 tools are in `UEWASM/tools/`.
-- `scripts/` — build scripts (`setup-from-game.js`, `build-lite.js`, `rebuild-fast.js`, `patch-exe.js`, …) and
-  the automated-play / frame-capture / profiling harnesses used to bring the port up (`run-play*.ps1`, `cap-*.ps1`,
-  `run-perf*.ps1`).
+- `scripts/` — build scripts (`setup-from-game.js`, `rebuild-fast.js`, `patch-exe.js`, …) and the automated-play /
+  frame-capture / profiling harnesses used to bring the port up (`run-play*.ps1`, `cap-*.ps1`, `run-perf*.ps1`).
 - `PORTING-NOTES.md` — full progress log (audio, RAM, save data, graphics fixes such as the black-portrait
   post-process workaround, perf profiling).
 - `setup-from-game.bat` — one-command build setup for a downloaded copy of the game (see below).
 - `play-pukey.bat` / `play-pukey-low.bat` — one-click launchers (local web server + browser).
-- `deploy-cloudflare.bat` / `deploy-cloudflare-lite.bat` / `scripts/cloudflare.js` — deploy the shell to a
-  Cloudflare Worker (static assets) and the heavy files to a public Cloudflare R2 bucket (see *Online / Cloudflare*
-  below); `scripts/build-lite.js` builds the wasm32 "lite" variant for weak machines / older browsers.
+- `deploy-cloudflare.bat` / `scripts/cloudflare.js` — deploy the shell to a Cloudflare Worker (static assets) and
+  the heavy files to a public Cloudflare R2 bucket (see *Online / Cloudflare* below).
 
 Game data and build output are **not** in this repository: `builds/`, `game-patched/` and the original game
 folder are ignored (`.gitignore`) and stay local.
@@ -46,13 +44,15 @@ or drag the game folder onto `setup-from-game.bat`. The script:
    builds them with cargo instead);
 4. uses the Emscripten SDK from `--emsdk <dir>`, `%EMSDK%` or `%USERPROFILE%\emsdk`, and runs
    `uewasm-cli install-emsdk` if none is found;
-5. runs `uewasm-cli recomp` (lift x86-64 → C → WebAssembly, compile, link, pack) and writes the ready-to-play build
-   to `builds\PUKEY_GODDESS_SHOT_TRICK\web` — about 8–10 minutes on a 20-thread desktop;
+5. runs `uewasm-cli recomp` (lift x86-64 → C → WebAssembly, compile, link, pack) as a wasm32 build with 3584 MB
+   guest memory and writes the ready-to-play build to `builds\PUKEY_GODDESS_SHOT_TRICK\web` — about 8–10 minutes on
+   a 20-thread desktop;
 6. after it finishes, run `play-pukey.bat` (or `play-pukey-low.bat`), or `deploy-cloudflare.bat` to publish it.
 
-Options: `--lite` also builds the wasm32 lite variant (`web32`, first time needs another full compile of the lifted
-C, ~10 minutes), `--emsdk <dir>`, `--rebuild-tools`, `--force-mirror`, `--prepare-only`, `--check`.
+Options: `--emsdk <dir>`, `--rebuild-tools`, `--force-mirror`, `--prepare-only`, `--check`.
 `setup-from-game.js <game folder>` does the same from Node if you prefer; `run-recomp.bat` is kept as an alias.
+For quick runtime/JS changes after a full build, `node scripts/rebuild-fast.js` recompiles only what changed
+(incremental, a few seconds) and re-splits `game.wasm`.
 
 ## Running
 
@@ -64,8 +64,15 @@ C, ~10 minutes), `--emsdk <dir>`, `--rebuild-tools`, `--force-mirror`, `--prepar
 Useful URL switches: `?lowq=1` / `?lowq=med` (scalability), `?res=WxH` (render size), `?perf=1` (per-5 s
 thread/frame profile), `?perfidle=1` (idle-wait breakdown), `?gputime=1` (JS WebGPU-call timing), `?passlimit=N`,
 `?cvars=Name=Value,...` (extra UE console variables in virtual `Engine.ini` `[SystemSettings]`; note some cvars such
-as `r.ShadowQuality=0` change visuals and speed things up — off by default, all visual effects stay on), `?audiodebug=1`,
-`?memdebug=1`.
+as `r.ShadowQuality=0` change visuals and speed things up — off by default, all visual effects stay on),
+`?audioq=MS` (audio buffer target, default 250 ms), `?audiodebug=1` (audio queue/underrun log), `?full=1` /
+`?full=0` (see *Download all game data* below), `?memdebug=1`.
+
+At the top center of the page there is a **Download all game data (1091 MB)** button. The game normally streams
+its data files from the server as scenes need them; on a slow connection that shows up as a pause on some scene
+transitions. Clicking the button downloads all real game data once and keeps it in memory, so scene changes do not
+download anything. The choice is remembered (`localStorage`), `?full=1` turns it on automatically and `?full=0`
+turns it off; it needs about 1.1 GB of extra RAM, so on weak devices leave it off.
 
 ## Mobile / touch controls
 
@@ -79,36 +86,26 @@ In portrait a "rotate to landscape" screen is shown.
 - `?touchalpha=80` overlay opacity %, `?touchsize=1.2` control size, `?touchlook=100` look sensitivity %.
 - `?touchdebug=1` logs touch events/joystick to the console.
 
-## Two builds: main (memory64) and lite (memory32)
+## One build: wasm32 (32-bit WebAssembly memory)
 
-The game needs ~2.8–3.7 GB of guest memory plus the runtime heap, so the main build uses 64-bit WebAssembly memory
-(`memory64`, ~4.5 GB wasm memory). That needs a browser with Memory64 and WebGPU:
+The port uses a single **wasm32** build (`memory32`, guest 3584 MB, max wasm 4 GB, 22 parts, ~507 MB wasm). It
+does **not** need WebAssembly Memory64, only **WebGPU** and enough RAM for the ~3.9 GB wasm linear memory
+(the game's own heap is ~2.8–3.5 GB; phones/tablets with little RAM, especially Safari on iOS, can still be killed
+by the OS). Supported browsers: Chrome/Edge 113+, Firefox 141+, Safari 26+ / iOS 26+ with WebGPU enabled.
 
-| Build | Wasm | Browser requirements | Heavy files | URL |
-| --- | --- | --- | --- | --- |
-| Main | wasm64 (`memory64`), guest 4096 MB | Chrome/Edge 133+, Firefox 134+, Safari 27.3+ (iOS 27.3+), WebGPU | R2 `wasm/` + `data/` | [redacted-url] |
-| Lite | wasm32 (`memory32`), guest 3584 MB, max wasm 4 GB | any browser with WebGPU: Chrome/Edge 113+, Firefox 141+, Safari 26+ / iOS 26+ | R2 `wasm32/` + shared `data/` | [redacted-url] |
-
-The web page checks WebGPU and (for the main build) Memory64 before downloading the wasm; if something is missing it
-shows a readable full-screen error instead of a black page (the main page offers a button to the lite build when
-WebGPU is present but Memory64 is not). Both builds still need ~3.9–4.5 GB of wasm linear memory, so phones/tablets
-with little RAM (especially Safari iOS, which limits a tab's memory) can still be killed by the OS even when the
-browser supports WebGPU. On iOS the lite build needs iOS 26+ (WebGPU) and enough RAM; the main build needs iOS 27.3+.
-
-Build / deploy the lite variant:
-
-- `node scripts/build-lite.js [--emsdk <dir>] [--mem-mb N]` — compiles `gen/` with wasm32 and guest memory
-  3584 MB into `builds/PUKEY_GODDESS_SHOT_TRICK/web32` (data files are shared with the main build; the main build
-  must already exist; `setup-from-game.bat <folder> --lite` runs it automatically).
-- `node scripts/cloudflare.js all --lite` (or `deploy-cloudflare-lite.bat`) — uploads only the new `wasm32/` parts
-  to the existing R2 bucket and deploys the `pukey-goddess-lite` Worker.
+- Live: **[redacted-url]** (Worker shell + R2 `wasm32/` and `data/`).
+  The old alias `[redacted-url]` serves the same build.
+- Before downloading the wasm the page checks WebGPU; if something is missing it shows a readable full-screen error
+  instead of a black page (`Memory64` check is only used by 64-bit-memory builds, none are shipped).
+- The previous wasm64 (Memory64) build was dropped: it required Memory64 (Safari/iOS only from 27.3) and ~4.5 GB
+  of wasm memory; its `wasm/` objects were removed from R2 and the scripts/builds only produce wasm32 now.
 
 ## Online / Cloudflare (Worker + R2)
 
 `deploy-cloudflare.bat` (or `node scripts/cloudflare.js all`) publishes the port:
 
 1. Creates the R2 bucket `pukey-goddess-data` (override with `--bucket`), enables its public `r2.dev` URL, sets a
-   CORS policy (GET/HEAD, `Range`, any origin) and uploads the heavy files: `wasm/game.wasm.N` and `data/*`.
+   CORS policy (GET/HEAD, `Range`, any origin) and uploads the heavy files: `wasm32/game.wasm.N` and `data/*`.
    Unchanged files are skipped using `deploy/r2-upload.json` (`--force` re-uploads everything). The R2 URL is
    saved in `deploy/cloudflare-r2.json`.
 2. Writes `deploy/cloudflare/` with `index.html` (wasm part URLs and `Module.uewDataUrl` pointing at R2, with a
@@ -125,7 +122,6 @@ Cloudflare account (free tier: 10 GB storage, no egress fees; the data is ~1.7 G
 - `node scripts/cloudflare.js site` — only rebuild `deploy/cloudflare` and deploy the Worker.
 - `node scripts/cloudflare.js prepare --r2 <url>` — only write `deploy/cloudflare` for a given R2 URL (local tests).
 - `node scripts/cloudflare.js all` — both. After a rebuild run it again: only changed files are uploaded.
-- add `--lite` to any of the above for the wasm32 build (`web32/`, R2 `wasm32/`, Worker `pukey-goddess-lite`).
 
 Open the `workers.dev` URL on the phone/Chromebook (use `?lowq=1` on weak devices, or
 `?res=960x540&gpumb=256&lowq=1`). `r2.dev` URLs are meant for testing; for a production launch connect a custom

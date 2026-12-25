@@ -12,13 +12,11 @@
 //   4. copies the prebuilt Rust tools from UEWASM\tools (or rebuilds them with cargo with --rebuild-tools)
 //   5. finds the Emscripten SDK (EMSDK env, %USERPROFILE%\emsdk or --emsdk) and installs it with
 //      `uewasm-cli install-emsdk` if missing (about 2.5 GB, one time)
-//   6. runs `uewasm-cli recomp` (lift x86-64 -> C -> WebAssembly, compile, link, pack) into
-//      builds\PUKEY_GODDESS_SHOT_TRICK\web  (about 8-10 minutes the first time)
-//   7. with --lite, also builds the wasm32 "lite" variant into builds\PUKEY_GODDESS_SHOT_TRICK\web32
+//   6. runs `uewasm-cli recomp` (lift x86-64 -> C -> WebAssembly, compile, link, pack) with 3584 MB guest memory as a
+//      wasm32 build into builds\PUKEY_GODDESS_SHOT_TRICK\web  (about 8-10 minutes the first time)
 //
 // Options:
 //   --emsdk <dir>       Emscripten SDK root to use (default: EMSDK env, %USERPROFILE%\emsdk, <repo>\emsdk)
-//   --lite              also build the wasm32 lite variant (first time needs another full C compile, ~8-10 min)
 //   --rebuild-tools     build the Rust tools with cargo instead of using the prebuilt ones in UEWASM\tools
 //   --force-mirror      recreate game-patched\PUKEY_GODDESS_SHOT_TRICK from the game folder
 //   --check             only check paths/prerequisites and print the plan (nothing is changed)
@@ -44,11 +42,10 @@ function log(msg) { console.log("[setup] " + msg); }
 function die(msg) { throw new Error(msg); }
 
 function parseArgs(argv) {
-  const opt = { emsdk: null, lite: false, rebuildTools: false, forceMirror: false, check: false, prepareOnly: false, help: false, game: null };
+  const opt = { emsdk: null, rebuildTools: false, forceMirror: false, check: false, prepareOnly: false, help: false, game: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === "--lite") opt.lite = true;
-    else if (a === "--rebuild-tools") opt.rebuildTools = true;
+    if (a === "--rebuild-tools") opt.rebuildTools = true;
     else if (a === "--force-mirror") opt.forceMirror = true;
     else if (a === "--check") opt.check = true;
     else if (a === "--prepare-only") opt.prepareOnly = true;
@@ -274,7 +271,7 @@ function dirStats(dir) {
     log("game folder check: OK (Engine\\ and the game executable found)");
     log("tools: " + (prebuilt ? "prebuilt tools available in UEWASM\\tools" + (opt.rebuildTools ? " (will rebuild with cargo)" : "") : "will be built with cargo"));
     log("Emscripten SDK: " + (emsdk ? emsdk : "not found (will be installed automatically with uewasm-cli install-emsdk)"));
-    log("planned output: " + path.relative(ROOT, OUT) + "\\web" + (opt.lite ? " and " + path.relative(ROOT, OUT) + "\\web32 (--lite)" : ""));
+    log("planned output: " + path.relative(ROOT, OUT) + "\\web (wasm32, 3584 MB guest memory)");
     log("check OK - run without --check to build.");
     return;
   }
@@ -292,7 +289,7 @@ function dirStats(dir) {
   const cli = path.join(TOOL_BIN, "uewasm-cli.exe");
   log("compiling the game (lift x86-64 -> C -> WebAssembly + link + pack), this usually takes about 8-10 minutes the first time ...");
   const t0 = Date.now();
-  const r = run(cli, ["recomp", PATCHED, "-o", OUT, "-y", "--mem64", "--mem-mb", "4096", "--mem-limit-gb", "6", "--progress", "--emsdk", emsdk]);
+  const r = run(cli, ["recomp", PATCHED, "-o", OUT, "-y", "--mem-mb", "3584", "--mem-limit-gb", "6", "--progress", "--emsdk", emsdk]);
   if (r.status !== 0) die("compilation failed (uewasm-cli recomp exit code " + r.status + "). See the output above.");
   const web = path.join(OUT, "web");
   if (!fs.existsSync(path.join(web, "index.html"))) die("build finished but " + path.join(web, "index.html") + " is missing");
@@ -300,12 +297,4 @@ function dirStats(dir) {
   log(`build ready in ${path.relative(ROOT, web)} (${ws.count} files, ${(ws.bytes / 1048576).toFixed(1)} MB) in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
   log("play locally: play-pukey.bat (or play-pukey-low.bat for weak GPUs / Chromebooks)");
   log("publish online: deploy-cloudflare.bat (Cloudflare Worker + R2)");
-
-  if (opt.lite) {
-    log("building the lite wasm32 variant (web32) ...");
-    const lr = run(process.execPath, [path.join(ROOT, "scripts", "build-lite.js"), "--emsdk", emsdk]);
-    if (lr.status !== 0) die("the main build is ready, but the lite wasm32 build failed (see above).");
-    const web32 = path.join(OUT, "web32");
-    if (fs.existsSync(path.join(web32, "index.html"))) log("lite build ready in " + path.relative(ROOT, web32) + " (publish with deploy-cloudflare-lite.bat)");
-  }
 })();
