@@ -1,12 +1,13 @@
 param(
   [string]$Name = "play-10",
   [int]$Seconds = 1200,
-  [string]$Query = "lowq=1"
+  [string]$Query = "lowq=1",
+  [string]$Web = "web"
 )
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $cli = Join-Path $root "UEWASM\rustlift\target\release\uewasm-cli.exe"
-$web = Join-Path $root "builds\PUKEY_GODDESS_SHOT_TRICK\web"
+$web = Join-Path $root "builds\PUKEY_GODDESS_SHOT_TRICK\$Web"
 $report = Join-Path $root "reports\$Name"
 
 # All clicks from the prologue on are synthetic (movementX/Y = 0): the real CDP cursor stays at (640,568)

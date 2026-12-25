@@ -62,7 +62,10 @@ C, ~10 minutes), `--emsdk <dir>`, `--rebuild-tools`, `--force-mirror`, `--prepar
 3. The launcher starts a local server on `http://localhost:8080/` and opens the browser.
 
 Useful URL switches: `?lowq=1` / `?lowq=med` (scalability), `?res=WxH` (render size), `?perf=1` (per-5 s
-thread/frame profile), `?audiodebug=1`, `?memdebug=1`.
+thread/frame profile), `?perfidle=1` (idle-wait breakdown), `?gputime=1` (JS WebGPU-call timing), `?passlimit=N`,
+`?cvars=Name=Value,...` (extra UE console variables in virtual `Engine.ini` `[SystemSettings]`; note some cvars such
+as `r.ShadowQuality=0` change visuals and speed things up — off by default, all visual effects stay on), `?audiodebug=1`,
+`?memdebug=1`.
 
 ## Mobile / touch controls
 

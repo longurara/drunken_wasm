@@ -30,7 +30,7 @@ const ROOT = path.resolve(__dirname, "..");
 const OUT = path.join(ROOT, "builds", "PUKEY_GODDESS_SHOT_TRICK");
 const RUNTIME = path.join(ROOT, "UEWASM", "runtime");
 const UEWBUILD = path.join(ROOT, "UEWASM", "rustlift", "target", "release", "uewbuild.exe");
-const WEB = path.join(OUT, "web");
+const WEB = path.join(OUT, process.env.UEW_WEB_NAME || "web");
 const PART = 24 << 20;
 
 const emsdkCands = [arg("--emsdk"), process.env.UEWASM_EMSDK, process.env.EMSDK, path.join(os.homedir(), "emsdk"), path.join(ROOT, "emsdk")];
@@ -54,7 +54,7 @@ const job = {
   out: OUT,
   runtime: RUNTIME,
   emcc,
-  opt: "-O2",
+  opt: process.env.UEW_OPT || "-O2",
   simd: true,
   renderer: "webgpu",
   threads: process.env.UEW_THREADS || "coop",
@@ -70,11 +70,11 @@ const job = {
   mem64_defines: ["UEW_MEM64"],
   mem_mb: +(process.env.UEW_MEM_MB || 4096),
   lto: false,
-  extra_cflags: [],
+  extra_cflags: (process.env.UEW_MEM64ADDR || +(process.env.UEW_MEM_MB || 4096) > 4096) ? [] : ["-DUEW_MEM32ADDR"],
   debug_panel: true,
   names: false,
-  wasm_opt: false,
-  web_name: "web",
+  wasm_opt: !!process.env.UEW_WASM_OPT,
+  web_name: process.env.UEW_WEB_NAME || "web",
   game_files: true,
   backend_script: "",
   node_fs: false,
