@@ -19,7 +19,7 @@ const sc=(x,y,lag)=>{ const cv=c(); if(!cv) return; cv.dispatchEvent(new MouseEv
 const fixed=[[105000,1080,585],[108000,1080,585],[111000,1080,585],[114000,1080,585],[131000,1080,700],[137000,990,670],[145000,1095,780]];
 for(const p of fixed) setTimeout(()=>{ sc(p[1],p[2]); console.log('[bot] fixed '+p[0]+' '+p[1]+','+p[2]); },p[0]);
 window.uewCaptureFrame = 1;
-window.uewCapturePixels = [[640,260],[640,360]];
+window.uewCapturePixels = [[640,360]];
 window.uewCaptureTex = [];
 const r4=x=>Math.round(x*1000)/1000;
 setTimeout(()=>{ try{ window.uewCaptureFrame = (Module.uewg.frames|0) + 4; console.log('[cap] requested at frames='+(Module.uewg.frames|0)+' target='+window.uewCaptureFrame); }catch(e){ console.log('[cap] req err '+e.message); } }, 186000);
@@ -30,9 +30,10 @@ function analyze(){ const C=Module.uewgCaptured; if(!C){ console.log('[cap] no c
     console.log('[cap] events='+C.events.length+' images='+(C.images?C.images.length:0)+' px='+(C.px?C.px.length:0));
     const imgs=C.images.map((im,i)=> im ? ({i,fmt:im.fmt,w:im.w,h:im.h,mean:im.mean.map(r4)}) : {i,null:1});
     console.log('[cap] images '+JSON.stringify(imgs));
-    let best=-1,bn=0; C.events.forEach((e,i)=>{ const n=(e.draws||[]).length; if(n>bn){bn=n;best=i;} });
+    const isScene = ii => C.images[ii] && C.images[ii].fmt==='rgba16float' && C.images[ii].w===1280 && C.images[ii].mean[0] < 1.5;
+    let best=-1,bn=0; C.events.forEach((ev,i)=>{ const n=(ev.draws||[]).length; const rd=ev.reads||[]; console.log('[ev] e'+i+' draws='+n+' reads='+JSON.stringify(rd)); if(rd.some(x=>x!==null&&x!==undefined&&isScene(x)) && n>bn){bn=n;best=i;} });
     const e=C.events[best]; const ds=e.draws||[];
-    console.log('[cap] main pass ev'+best+' draws='+ds.length+' reads='+JSON.stringify(e.reads||[]));
+    console.log('[cap] scene pass ev'+best+' draws='+ds.length+' reads='+JSON.stringify(e.reads||[]));
     // pixel transitions (only print color samples whose value differs from the previous sample of that pixel in the same pass)
     const last={}; const lines=[];
     for(const s of (C.px||[])){ if(s.kind!=='c'||s.pass!==best) continue; const k=s.x+','+s.y; const key=s.val.map(r4).join(','); if(last[k]!==key){ last[k]=key; lines.push('x'+s.x+'y'+s.y+' d'+s.draw+' ps='+s.ps+' vs='+s.vs+' n='+s.n+' first='+s.first+' v='+key); } }
