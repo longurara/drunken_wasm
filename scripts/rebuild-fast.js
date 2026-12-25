@@ -85,6 +85,15 @@ const job = {
   compile_jobs: 20,
   budget_mb: 5400,
 };
+// keep the guest memory size in gen/meta.c in sync with the job (wasm32 build, e.g. 3584 MB)
+const metaPath = path.join(OUT, "gen", "meta.c");
+const metaOrig = fs.readFileSync(metaPath, "utf8");
+if (!/GUEST_MEM_MB = \d+ull/.test(metaOrig)) die("gen/meta.c: GUEST_MEM_MB not found");
+const metaNext = metaOrig.replace(/GUEST_MEM_MB = \d+ull/, `GUEST_MEM_MB = ${job.mem_mb}ull`);
+if (metaNext !== metaOrig) {
+  fs.writeFileSync(metaPath, metaNext);
+  console.log(`[rebuild-fast] gen/meta.c: GUEST_MEM_MB -> ${job.mem_mb} MB`);
+}
 const jobPath = path.join(ROOT, "scripts", "uewbuild-fast.json");
 fs.writeFileSync(jobPath, JSON.stringify(job, null, 1));
 
