@@ -25,6 +25,8 @@ const pts=[[1110,560],[640,500],[1085,585],[640,500]];
 let k=0;
 setTimeout(()=>{ setInterval(()=>{ const p=pts[k++%4]; sc(p[0],p[1]); if((k%40)===0) console.log('[bot] clicks '+k+' last '+p[0]+','+p[1]); },1500); },266000);
 const oc=document.createElement('canvas'); oc.width=32; oc.height=18; const octx=oc.getContext('2d',{willReadFrequently:true}); let pxerr=0;
+let svLast='';
+setInterval(()=>{ try{ const root=Module.uewSave; const fs=Module.FS||(typeof FS!=='undefined'?FS:null); if(!root||!fs) return; const out=[]; const walk=d=>{ for(const n of fs.readdir(d)){ if(n==='.'||n==='..') continue; const p=d+'/'+n; const st=fs.stat(p); if(fs.isDir(st.mode)) walk(p); else out.push(p.slice(root.length+1)+':'+st.size); } }; walk(root); const s=out.sort().join(' | '); if(s!==svLast){ svLast=s; console.log('[sv] '+s); } }catch(e){ console.log('[sv] err '+e.message); } }, 30000);
 setInterval(()=>{ try{ const cv=c(); if(!cv) return; octx.drawImage(cv,0,0,32,18); const d=octx.getImageData(0,0,32,18).data; let sum=0,n=0,blk=0,pink=0; for(let i=0;i<d.length;i+=4){ const l=(d[i]*3+d[i+1]*6+d[i+2])/10; sum+=l; n++; if(l<12) blk++; if(d[i]>150&&d[i]>d[i+1]*1.6&&d[i]>d[i+2]*1.05) pink++; } const P=(x,y)=>{const i=(y*32+x)*4; return d[i]+','+d[i+1]+','+d[i+2];}; console.log('[px] m='+(sum/n).toFixed(1)+' blk='+Math.round(blk*100/n)+' pink='+Math.round(pink*100/n)+' lk='+(document.pointerLockElement?'1':'0')+' a='+P(28,14)+' b='+P(16,12)+' c='+P(16,9)+' d='+P(4,12)); }catch(e){ if(pxerr++<3) console.log('[px] err '+e.message); } }, 2000);
 '@
 
