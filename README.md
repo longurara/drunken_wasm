@@ -69,7 +69,8 @@ thread/frame profile), `?framestat=1` (600-frame frame-time percentiles: avg, p5
 (GPU completion percentiles), `?gputime=1` (JS WebGPU-call timing), `?rhitime=1` (per-draw C breakdown),
 `?dynprof=1` (per-COM-method time), `?getdatastats=1` (timestamp-query polling), `?gpuprof=1` (per-pass GPU
 timestamps), `?deferpipes=0` / `?rtoffpage=0` / `?fastwgsl=0` (turn off the defaults described below for A/B
-testing), `?passlimit=N`, `?carriers=N` (real-thread worker threads), `?cvars=Name=Value,...` (extra UE console
+testing), `?passlimit=N`, `?carriers=N` (real-thread worker threads; `?perf=1` also logs `[pace]` rAF ticks/waiters per
+frame and `[block]` non-frame block time per thread), `?cvars=Name=Value,...` (extra UE console
 variables in virtual `Engine.ini` `[SystemSettings]`; note some cvars such as `r.ShadowQuality=0` change visuals
 and speed things up — off by default, all visual effects stay on), `?audioq=MS` (audio buffer target, default
 250 ms; adaptive extra headroom is added while frames are slow or after an underrun), `?audiodebug=1` (audio
@@ -87,6 +88,11 @@ overridden in the URL):
   first one; the commands replay at Present once the compiles finish. Long waits (> 300 ms) pause the AudioContext
   with the frozen picture and resume it afterwards, so sound neither runs dry nor plays ahead of the visuals. Scene
   transitions with 35–50 new pipelines freeze for about 0.4–1.4 s instead of 1–4 s;
+- **adaptive Present pacing** (`?presentpace=1`): Present waits for the next browser animation frame only when none has
+  passed since the previous present (the display is still showing the last frame); a frame that took longer than one
+  refresh presents immediately instead of slipping to a second animation frame. This removes the 2-rAF-tick
+  quantization of 16–19 ms frames (heavy 800-draw scene at 1280×720: ~52–53 fps before, ~59 fps now; p50 16.6–16.8 ms,
+  p90 ~20 ms). `?presentwait=1` restores always waiting, `?presentnowait=1` skips every Present wait (measurement);
 - **native WGSL arithmetic** (`?fastwgsl=1`): plain `div`/`sqrt`/`min`/`max`/`saturate`/conversions instead of the
   spec-exact NaN/Inf/denormal guard sequences (identical for normal values on D3D12/Windows; the guards only matter
   for NaN/Inf/out-of-range edge cases). Shaders compile faster and GPU passes get slightly shorter; `?fastwgsl=0`

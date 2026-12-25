@@ -291,7 +291,7 @@ function dirStats(dir) {
   log("compiling the game (lift x86-64 -> C -> WebAssembly + link + pack), this usually takes about 8-10 minutes the first time ...");
   const t0 = Date.now();
   const r = run(cli, ["recomp", PATCHED, "-o", OUT, "-y", "--threads", "real", "--mem-mb", "3584", "--mem-limit-gb", "6", "--progress", "--emsdk", emsdk],
-  { env: { ...process.env, UEW_QUERY_DEFAULTS: JSON.stringify({ rtoffpage: 1, deferpipes: 1, fastwgsl: 1 }) } });
+  { env: { ...process.env, UEW_QUERY_DEFAULTS: JSON.stringify({ rtoffpage: 1, deferpipes: 1, fastwgsl: 1, presentpace: 1 }) } });
   if (r.status !== 0) die("compilation failed (uewasm-cli recomp exit code " + r.status + "). See the output above.");
   const web = path.join(OUT, "web");
   if (!fs.existsSync(path.join(web, "index.html"))) die("build finished but " + path.join(web, "index.html") + " is missing");

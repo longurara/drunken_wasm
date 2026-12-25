@@ -85,7 +85,7 @@ const job = {
   compile_jobs: 20,
   budget_mb: 5400,
   // defaults for this port (a query parameter still overrides them, e.g. ?deferpipes=0)
-  query_defaults: { rtoffpage: 1, deferpipes: 1, fastwgsl: 1 },
+  query_defaults: { rtoffpage: 1, deferpipes: 1, fastwgsl: 1, presentpace: 1 },
 };
 // keep the guest memory size in gen/meta.c in sync with the job (wasm32 build, e.g. 3584 MB)
 const metaPath = path.join(OUT, "gen", "meta.c");
