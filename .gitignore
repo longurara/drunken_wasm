@@ -17,6 +17,7 @@ node_modules/
 
 /.wrangler/
 /scripts/uewbuild-fast.json
+/scripts/uewbuild-mt.json
 /scripts/uewbuild-lite.json
 /scripts/uewbuild-compile.json
 /emsdk/

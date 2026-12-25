@@ -12,8 +12,9 @@
 //   4. copies the prebuilt Rust tools from UEWASM\tools (or rebuilds them with cargo with --rebuild-tools)
 //   5. finds the Emscripten SDK (EMSDK env, %USERPROFILE%\emsdk or --emsdk) and installs it with
 //      `uewasm-cli install-emsdk` if missing (about 2.5 GB, one time)
-//   6. runs `uewasm-cli recomp` (lift x86-64 -> C -> WebAssembly, compile, link, pack) with 3584 MB guest memory as a
-//      wasm32 build into builds\PUKEY_GODDESS_SHOT_TRICK\web  (about 8-10 minutes the first time)
+//   6. runs `uewasm-cli recomp` (lift x86-64 -> C -> WebAssembly, compile, link, pack) with 3584 MB guest memory and
+//      real threads (game threads run on several CPU cores) as a wasm32 build into builds\PUKEY_GODDESS_SHOT_TRICK\web
+//      (about 8-10 minutes the first time)
 //
 // Options:
 //   --emsdk <dir>       Emscripten SDK root to use (default: EMSDK env, %USERPROFILE%\emsdk, <repo>\emsdk)
@@ -289,7 +290,8 @@ function dirStats(dir) {
   const cli = path.join(TOOL_BIN, "uewasm-cli.exe");
   log("compiling the game (lift x86-64 -> C -> WebAssembly + link + pack), this usually takes about 8-10 minutes the first time ...");
   const t0 = Date.now();
-  const r = run(cli, ["recomp", PATCHED, "-o", OUT, "-y", "--mem-mb", "3584", "--mem-limit-gb", "6", "--progress", "--emsdk", emsdk]);
+  const r = run(cli, ["recomp", PATCHED, "-o", OUT, "-y", "--threads", "real", "--mem-mb", "3584", "--mem-limit-gb", "6", "--progress", "--emsdk", emsdk],
+  { env: { ...process.env, UEW_QUERY_DEFAULTS: JSON.stringify({ rtoffpage: 1, deferpipes: 1, fastwgsl: 1 }) } });
   if (r.status !== 0) die("compilation failed (uewasm-cli recomp exit code " + r.status + "). See the output above.");
   const web = path.join(OUT, "web");
   if (!fs.existsSync(path.join(web, "index.html"))) die("build finished but " + path.join(web, "index.html") + " is missing");

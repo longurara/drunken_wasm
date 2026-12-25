@@ -228,6 +228,7 @@ function prepareSite(r2) {
   fs.writeFileSync(path.join(SITE, "index.html"), html);
   fs.copyFileSync(path.join(WEB, "game.js"), path.join(SITE, "game.js"));
   fs.copyFileSync(path.join(WEB, "favicon.ico"), path.join(SITE, "favicon.ico"));
+  if (fs.existsSync(path.join(WEB, "coi-sw.js"))) fs.copyFileSync(path.join(WEB, "coi-sw.js"), path.join(SITE, "coi-sw.js"));
   fs.writeFileSync(path.join(SITE, "_headers"), "/*\n  Cross-Origin-Opener-Policy: same-origin\n  Cross-Origin-Embedder-Policy: require-corp\n");
   fs.writeFileSync(path.join(DEPLOY, "cloudflare-site.json"), JSON.stringify({ r2, ver, parts: parts.length }, null, 2));
   console.log(`[site] prepared ${path.relative(ROOT, SITE)}  (${wasm.length} wasm32 parts, build ${ver}, ${WASM_PREFIX}/ + data ${r2}/data/)`);

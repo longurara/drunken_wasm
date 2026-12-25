@@ -45,8 +45,10 @@ or drag the game folder onto `setup-from-game.bat`. The script:
 4. uses the Emscripten SDK from `--emsdk <dir>`, `%EMSDK%` or `%USERPROFILE%\emsdk`, and runs
    `uewasm-cli install-emsdk` if none is found;
 5. runs `uewasm-cli recomp` (lift x86-64 → C → WebAssembly, compile, link, pack) as a wasm32 build with 3584 MB
-   guest memory and writes the ready-to-play build to `builds\PUKEY_GODDESS_SHOT_TRICK\web` — about 8–10 minutes on
-   a 20-thread desktop;
+   guest memory and real threads (the game's threads run in parallel on several CPU cores; the page needs
+   cross-origin isolation, which the local server, the Cloudflare Worker headers and the bundled `coi-sw.js`
+   service worker provide) and writes the ready-to-play build to `builds\PUKEY_GODDESS_SHOT_TRICK\web` — about
+   8–12 minutes on a 20-thread desktop;
 6. after it finishes, run `play-pukey.bat` (or `play-pukey-low.bat`), or `deploy-cloudflare.bat` to publish it.
 
 Options: `--emsdk <dir>`, `--rebuild-tools`, `--force-mirror`, `--prepare-only`, `--check`.
@@ -62,12 +64,33 @@ For quick runtime/JS changes after a full build, `node scripts/rebuild-fast.js` 
 3. The launcher starts a local server on `http://localhost:8080/` and opens the browser.
 
 Useful URL switches: `?lowq=1` / `?lowq=med` (scalability), `?res=WxH` (render size), `?perf=1` (per-5 s
-thread/frame profile), `?perfidle=1` (idle-wait breakdown), `?gputime=1` (JS WebGPU-call timing), `?passlimit=N`,
-`?cvars=Name=Value,...` (extra UE console variables in virtual `Engine.ini` `[SystemSettings]`; note some cvars such
-as `r.ShadowQuality=0` change visuals and speed things up — off by default, all visual effects stay on),
-`?audioq=MS` (audio buffer target, default 250 ms), `?audiodebug=1` (audio queue/underrun log), `?full=1` /
-`?full=0` (see *Download all game data* below), `?pcache=0` (disable the persistent data cache) / `?pcache=reset`
-(clear it first), `?memdebug=1`.
+thread/frame profile), `?framestat=1` (600-frame frame-time percentiles: avg, p50, p90, p99, >20/25/33 ms counts),
+`?slowframe=1` (logs each frame over 19.5 ms with its JS WebGPU-call time and rAF tick count), `?gpuwait=1`
+(GPU completion percentiles), `?gputime=1` (JS WebGPU-call timing), `?rhitime=1` (per-draw C breakdown),
+`?dynprof=1` (per-COM-method time), `?getdatastats=1` (timestamp-query polling), `?gpuprof=1` (per-pass GPU
+timestamps), `?deferpipes=0` / `?rtoffpage=0` / `?fastwgsl=0` (turn off the defaults described below for A/B
+testing), `?passlimit=N`, `?carriers=N` (real-thread worker threads), `?cvars=Name=Value,...` (extra UE console
+variables in virtual `Engine.ini` `[SystemSettings]`; note some cvars such as `r.ShadowQuality=0` change visuals
+and speed things up — off by default, all visual effects stay on), `?audioq=MS` (audio buffer target, default
+250 ms; adaptive extra headroom is added while frames are slow or after an underrun), `?audiodebug=1` (audio
+queue/underrun log), `?full=1` / `?full=0` (see *Download all game data* below), `?pcache=0` (disable the
+persistent data cache) / `?pcache=reset` (clear it first), `?memdebug=1`.
+
+Default performance switches of this port (set in `index.html` as `window.uewDefaults`; any of them can still be
+overridden in the URL):
+
+- **real threads**: game threads run on several CPU cores (`--threads real`, 4 carriers; `?rtoffpage=1` also moves
+  Unreal's RenderThread off the page's thread);
+- **deferred pipeline compilation** (`?deferpipes=1`): when a draw needs a rendering pipeline that the browser is
+  still compiling asynchronously, the rest of the frame's WebGPU command stream is recorded and the RHI thread keeps
+  encoding — starting the compilation of every later new pipeline in the same frame — instead of blocking at the
+  first one; the commands replay at Present once the compiles finish. Long waits (> 300 ms) pause the AudioContext
+  with the frozen picture and resume it afterwards, so sound neither runs dry nor plays ahead of the visuals. Scene
+  transitions with 35–50 new pipelines freeze for about 0.4–1.4 s instead of 1–4 s;
+- **native WGSL arithmetic** (`?fastwgsl=1`): plain `div`/`sqrt`/`min`/`max`/`saturate`/conversions instead of the
+  spec-exact NaN/Inf/denormal guard sequences (identical for normal values on D3D12/Windows; the guards only matter
+  for NaN/Inf/out-of-range edge cases). Shaders compile faster and GPU passes get slightly shorter; `?fastwgsl=0`
+  restores the guards.
 
 At the top center of the page there is a **Download all game data (1091 MB)** button. The game normally streams
 its data files from the server as scenes need them; on a slow connection that shows up as a pause on scene
@@ -97,7 +120,11 @@ In portrait a "rotate to landscape" screen is shown.
 
 ## One build: wasm32 (32-bit WebAssembly memory)
 
-The port uses a single **wasm32** build (`memory32`, guest 3584 MB, max wasm 4 GB, 22 parts, ~507 MB wasm). It
+The port uses a single **wasm32** build (`memory32`, guest 3584 MB, max wasm 4 GB, 22 parts, ~510 MB wasm) with
+**real threads** (Web Workers sharing the wasm memory; the page must be cross-origin isolated — COOP/COEP headers
+are sent by `play-pukey.bat`/`play-pukey-low.bat` and the Cloudflare Worker `_headers`; on static hosts without
+header support the bundled `coi-sw.js` service worker adds them on localhost/https). If isolation is not available
+rebuild with `uewasm-cli recomp ... --threads coop` (cooperative threads on one core; slower in heavy scenes). It
 does **not** need WebAssembly Memory64, only **WebGPU** and enough RAM for the ~3.9 GB wasm linear memory
 (the game's own heap is ~2.8–3.5 GB; phones/tablets with little RAM, especially Safari on iOS, can still be killed
 by the OS). Supported browsers: Chrome/Edge 113+, Firefox 141+, Safari 26+ / iOS 26+ with WebGPU enabled.

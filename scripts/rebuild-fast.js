@@ -60,7 +60,7 @@ const job = {
   opt: process.env.UEW_OPT || "-O2",
   simd: true,
   renderer: "webgpu",
-  threads: "coop",
+  threads: "real",
   cache_mb: 682,
   gpu_mb: 512,
   env: {
@@ -84,6 +84,8 @@ const job = {
   embed: false,
   compile_jobs: 20,
   budget_mb: 5400,
+  // defaults for this port (a query parameter still overrides them, e.g. ?deferpipes=0)
+  query_defaults: { rtoffpage: 1, deferpipes: 1, fastwgsl: 1 },
 };
 // keep the guest memory size in gen/meta.c in sync with the job (wasm32 build, e.g. 3584 MB)
 const metaPath = path.join(OUT, "gen", "meta.c");
