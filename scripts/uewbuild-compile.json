@@ -12,7 +12,7 @@
   "EMSDK": "C:/Users/Hikari/emsdk",
   "EM_CONFIG": "C:/Users/Hikari/emsdk/.emscripten",
   "EMSDK_PYTHON": "C:/Users/Hikari/emsdk/python/3.13.3_64bit/python.exe",
-  "PATH": "C:/Users/Hikari/emsdk;C:/Users/Hikari/emsdk/upstream/emscripten;C:/Users/Hikari/emsdk/node/24.19.0_64bit;C:\\WINDOWS\\system32;C:\\WINDOWS;C:\\WINDOWS\\System32\\Wbem;C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\;C:\\WINDOWS\\System32\\OpenSSH\\;C:\\Program Files\\dotnet\\;C:\\Program Files\\Git\\cmd;C:\\Program Files\\nodejs\\;C:\\Users\\Hikari\\.cargo\\bin;C:\\Users\\Hikari\\AppData\\Local\\Microsoft\\WindowsApps;C:\\Users\\Hikari\\AppData\\Roaming\\npm;C:\\Users\\Hikari\\AppData\\Local\\Programs\\Microsoft VS Code\\bin;C:\\Users\\Hikari\\AppData\\Local\\GitHubCopilotCLI\\;C:\\Users\\Hikari\\AppData\\Local\\Programs\\Microsoft VS Code\\bin\\copilot-shim;C:\\Users\\Hikari\\.cache\\opencode\\bin\\ripgrep\\16.0.0-c9521cf41b313869"
+  "PATH": "C:/Users/Hikari/emsdk;C:/Users/Hikari/emsdk/upstream/emscripten;C:/Users/Hikari/emsdk/node/24.19.0_64bit;C:\\msys64\\clang64\\bin;C:\\msys64\\usr\\bin;C:\\WINDOWS\\system32;C:\\WINDOWS;C:\\WINDOWS\\System32\\Wbem;C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\;C:\\WINDOWS\\System32\\OpenSSH\\;C:\\Program Files\\dotnet\\;C:\\Program Files\\Git\\cmd;C:\\Program Files\\nodejs\\;C:\\Users\\Hikari\\.cargo\\bin;C:\\Users\\Hikari\\AppData\\Local\\Microsoft\\WindowsApps;C:\\Users\\Hikari\\AppData\\Roaming\\npm;C:\\Users\\Hikari\\AppData\\Local\\Programs\\Microsoft VS Code\\bin;C:\\Users\\Hikari\\AppData\\Local\\GitHubCopilotCLI\\;C:\\Users\\Hikari\\AppData\\Local\\Programs\\Microsoft VS Code\\bin\\copilot-shim;C:\\Users\\Hikari\\.cache\\opencode\\bin\\ripgrep\\16.0.0-c9521cf41b313869"
  },
  "mem64": true,
  "mem64_defines": [
