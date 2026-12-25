@@ -244,13 +244,14 @@ function ensureEmsdk(opt, cli) {
   return dir;
 }
 
-function dirSizeMB(dir) {
-  let n = 0, count = 0;
-  for (const f of fs.readdirSync(dir)) {
-    const p = path.join(dir, f), s = fs.statSync(p);
-    if (s.isFile()) { n += s.size; count++; }
+function dirStats(dir) {
+  let bytes = 0, count = 0;
+  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, ent.name);
+    if (ent.isDirectory()) { const s = dirStats(p); bytes += s.bytes; count += s.count; }
+    else if (ent.isFile()) { bytes += fs.statSync(p).size; count++; }
   }
-  return { mb: (n / 1048576).toFixed(1), count };
+  return { bytes, count };
 }
 
 (function main() {
@@ -295,8 +296,8 @@ function dirSizeMB(dir) {
   if (r.status !== 0) die("compilation failed (uewasm-cli recomp exit code " + r.status + "). See the output above.");
   const web = path.join(OUT, "web");
   if (!fs.existsSync(path.join(web, "index.html"))) die("build finished but " + path.join(web, "index.html") + " is missing");
-  const ws = dirSizeMB(web);
-  log(`build ready in ${path.relative(ROOT, web)} (${ws.count} files, ${ws.mb} MB) in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+  const ws = dirStats(web);
+  log(`build ready in ${path.relative(ROOT, web)} (${ws.count} files, ${(ws.bytes / 1048576).toFixed(1)} MB) in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
   log("play locally: play-pukey.bat (or play-pukey-low.bat for weak GPUs / Chromebooks)");
   log("publish online: deploy-cloudflare.bat (Cloudflare Worker + R2)");
 
