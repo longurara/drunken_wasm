@@ -12,8 +12,10 @@ $report = Join-Path $root "reports\$Name"
 # All clicks from the prologue on are synthetic (movementX/Y = 0): the real CDP cursor stays at (640,568)
 # from the difficulty click, so no stray mouse delta can ever rotate the 3D camera at the bar.
 # Boot clicks up to 97 s stay real (trusted user gesture for audio + 2D menus only).
-# Synthetic schedule: prologue/bar-tutorial/choose/cutscene clicks, then a 4-click match/bar loop from 266 s.
+# Synthetic schedule: prologue/bar-tutorial/choose/cutscene clicks, then a 10-click match/bar loop from 266 s
+# (Lock In, glass, bottom-right Back, glass, bottom-center Choose, glass, Lock In, glass, mid-right Back/Discard, glass).
 # [px] probe every 2 s reads the canvas through a 2D canvas (brightness, black%, pink%, sample colors, pointer lock).
+# [sv] probe every 30 s lists the save folder.
 $js = @'
 const c=()=>document.getElementById('canvas');
 const mv=(dx,dy)=>{c().dispatchEvent(new MouseEvent('mousemove',{bubbles:true,clientX:640,clientY:360,movementX:dx,movementY:dy})); console.log('[mv] '+dx+','+dy);};
@@ -21,9 +23,9 @@ for(const [t,dx,dy] of [[147500,-50,-67],[150500,3,-12],[158500,0,62]]){ setTime
 const sc=(x,y,lag)=>{ const cv=c(); if(!cv) return; cv.dispatchEvent(new MouseEvent('mousemove',{bubbles:true,clientX:x,clientY:y,movementX:0,movementY:0})); setTimeout(()=>{ const v=c(); if(!v) return; v.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,clientX:x,clientY:y,button:0,buttons:1})); setTimeout(()=>window.dispatchEvent(new MouseEvent('mouseup',{bubbles:true,clientX:x,clientY:y,button:0,buttons:0})),lag||70); },lag||70); };
 const fixed=[[105000,1080,585],[108000,1080,585],[111000,1080,585],[114000,1080,585],[131000,1080,700],[137000,990,670],[145000,1095,780],[191000,640,470],[196000,640,633],[201000,640,633],[206000,640,470],[211000,640,633],[216000,1146,670],[224000,1146,670],[232000,1146,670],[240000,1146,670],[248000,1146,670]];
 for(const p of fixed) setTimeout(()=>{ sc(p[1],p[2]); console.log('[bot] fixed '+p[0]+' '+p[1]+','+p[2]); },p[0]);
-const pts=[[1110,560],[640,500],[1085,585],[640,500]];
+const pts=[[1110,560],[640,500],[1075,662],[640,500],[640,633],[640,500],[1110,560],[640,500],[1085,585],[640,500]];
 let k=0;
-setTimeout(()=>{ setInterval(()=>{ const p=pts[k++%4]; sc(p[0],p[1]); if((k%40)===0) console.log('[bot] clicks '+k+' last '+p[0]+','+p[1]); },1500); },266000);
+setTimeout(()=>{ setInterval(()=>{ const p=pts[k++%pts.length]; sc(p[0],p[1]); if((k%40)===0) console.log('[bot] clicks '+k+' last '+p[0]+','+p[1]); },1500); },266000);
 const oc=document.createElement('canvas'); oc.width=32; oc.height=18; const octx=oc.getContext('2d',{willReadFrequently:true}); let pxerr=0;
 let svLast='';
 setInterval(()=>{ try{ const root=Module.uewSave; const fs=Module.FS||(typeof FS!=='undefined'?FS:null); if(!root||!fs) return; const out=[]; const walk=d=>{ for(const n of fs.readdir(d)){ if(n==='.'||n==='..') continue; const p=d+'/'+n; const st=fs.stat(p); if(fs.isDir(st.mode)) walk(p); else out.push(p.slice(root.length+1)+':'+st.size); } }; walk(root); const s=out.sort().join(' | '); if(s!==svLast){ svLast=s; console.log('[sv] '+s); } }catch(e){ console.log('[sv] err '+e.message); } }, 30000);
