@@ -13,6 +13,8 @@ Ported by Hikari ([@longurara](https://github.com/longurara)).
 - `PORTING-NOTES.md` — full progress log (audio, RAM, save data, graphics fixes such as the black-portrait
   post-process workaround, perf profiling).
 - `play-pukey.bat` / `play-pukey-low.bat` — one-click launchers (local web server + browser).
+- `deploy-cloudflare.bat` / `scripts/cloudflare.js` — deploy the shell to a Cloudflare Worker (static assets) and the
+  heavy files to a public Cloudflare R2 bucket (see *Online / Cloudflare* below).
 - `run-recomp.bat` / `run-uewbuild.bat` — full rebuild entry points.
 
 Game data and build output are **not** in this repository: `builds/`, `game-patched/` and the original game
@@ -27,3 +29,42 @@ folder are ignored (`.gitignore`) and stay local.
 
 Useful URL switches: `?lowq=1` / `?lowq=med` (scalability), `?res=WxH` (render size), `?perf=1` (per-5 s
 thread/frame profile), `?audiodebug=1`, `?memdebug=1`.
+
+## Mobile / touch controls
+
+On iOS and Android (iPhone, iPad, Android phones/tablets) the page automatically turns on a touch overlay;
+desktop and touch-screen laptops do not get it (no overlay on Windows touchscreens). While walking in the 3D bar:
+left 42% of the screen is a floating stick (drag = WASD), dragging elsewhere turns the view, a short tap = click /
+interact, the round buttons are **E** (interact) and **Esc** (menu). In menus/dialogues a finger acts as the mouse.
+In portrait a "rotate to landscape" screen is shown.
+
+- `?touch=1` forces the controls on (for testing on a desktop), `?touch=0` turns them off.
+- `?touchalpha=80` overlay opacity %, `?touchsize=1.2` control size, `?touchlook=100` look sensitivity %.
+- `?touchdebug=1` logs touch events/joystick to the console.
+
+## Online / Cloudflare (Worker + R2)
+
+`deploy-cloudflare.bat` (or `node scripts/cloudflare.js all`) publishes the port:
+
+1. Creates the R2 bucket `pukey-goddess-data` (override with `--bucket`), enables its public `r2.dev` URL, sets a
+   CORS policy (GET/HEAD, `Range`, any origin) and uploads the heavy files: `wasm/game.wasm.N` and `data/*`.
+   Unchanged files are skipped using `deploy/r2-upload.json` (`--force` re-uploads everything). The R2 URL is
+   saved in `deploy/cloudflare-r2.json`.
+2. Writes `deploy/cloudflare/` with `index.html` (wasm part URLs and `Module.uewDataUrl` pointing at R2, with a
+   build tag on the wasm URLs so rebuilds never mix cached parts), `game.js`, `favicon.ico`, `_headers`
+   (COOP/COEP for cross-origin isolation), and deploys it as the Worker `pukey-goddess-shot-trick` with static
+   assets (override the name with `--name`). Wrangler prints the live `https://<name>.<account>.workers.dev` URL
+   (currently `[redacted-url]`). Static asset requests are free and
+   unlimited on Workers; the 25 MiB per-file limit fits our largest wasm part (24 MiB).
+
+Requirements: Node.js, `npx wrangler login` once (the .bat does it for you the first time), and R2 enabled on the
+Cloudflare account (free tier: 10 GB storage, no egress fees; the data is ~1.7 GB). Steps:
+
+- `node scripts/cloudflare.js r2` — only set up R2 and upload the heavy files.
+- `node scripts/cloudflare.js site` — only rebuild `deploy/cloudflare` and deploy the Worker.
+- `node scripts/cloudflare.js prepare --r2 <url>` — only write `deploy/cloudflare` for a given R2 URL (local tests).
+- `node scripts/cloudflare.js all` — both. After a rebuild run it again: only changed files are uploaded.
+
+Open the `workers.dev` URL on the phone/Chromebook (use `?lowq=1` on weak devices, or
+`?res=960x540&gpumb=256&lowq=1`). `r2.dev` URLs are meant for testing; for a production launch connect a custom
+domain to the R2 bucket and pass its URL with `--r2 https://...` to the site step.
