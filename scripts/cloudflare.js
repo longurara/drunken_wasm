@@ -133,7 +133,7 @@ function uploadList() {
     items.push({
       key: "data/" + f, src: p,
       ct: f === "index.txt" ? "text/plain; charset=utf-8" : "application/octet-stream",
-      cc: f === "index.txt" ? "public, max-age=60" : "public, max-age=86400",
+      cc: f === "index.txt" ? "public, max-age=60" : "public, max-age=31536000, immutable",
     });
   }
   items.sort((a, b) => a.key.localeCompare(b.key));

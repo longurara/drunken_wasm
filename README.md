@@ -66,13 +66,20 @@ thread/frame profile), `?perfidle=1` (idle-wait breakdown), `?gputime=1` (JS Web
 `?cvars=Name=Value,...` (extra UE console variables in virtual `Engine.ini` `[SystemSettings]`; note some cvars such
 as `r.ShadowQuality=0` change visuals and speed things up — off by default, all visual effects stay on),
 `?audioq=MS` (audio buffer target, default 250 ms), `?audiodebug=1` (audio queue/underrun log), `?full=1` /
-`?full=0` (see *Download all game data* below), `?memdebug=1`.
+`?full=0` (see *Download all game data* below), `?pcache=0` (disable the persistent data cache) / `?pcache=reset`
+(clear it first), `?memdebug=1`.
 
 At the top center of the page there is a **Download all game data (1091 MB)** button. The game normally streams
-its data files from the server as scenes need them; on a slow connection that shows up as a pause on some scene
-transitions. Clicking the button downloads all real game data once and keeps it in memory, so scene changes do not
-download anything. The choice is remembered (`localStorage`), `?full=1` turns it on automatically and `?full=0`
-turns it off; it needs about 1.1 GB of extra RAM, so on weak devices leave it off.
+its data files from the server as scenes need them; on a slow connection that shows up as a pause on scene
+transitions. Clicking the button downloads all real game data once and saves it in the browser's persistent cache
+(Cache Storage, about 1.1 GB of disk — not RAM; the game reads blocks from disk on demand). After that, later
+visits load from the cache: the button shows **Full game data ready** immediately and nothing is downloaded for the
+game data (the wasm parts are already cached by the browser as immutable files). The choice is remembered
+(`localStorage`); `?full=1` turns it on automatically, `?full=0` turns the button and automatic choice off. Blocks
+streamed during normal play are also saved to the same disk cache automatically, so they are not downloaded again
+on the next visit. The disk cache is on by default; `?pcache=0` disables it, `?pcache=reset` clears it, and cache
+entries from an older data version are deleted automatically when `data/index.txt` changes. If the browser refuses
+more storage (quota), the game keeps working from memory / network.
 
 ## Mobile / touch controls
 
