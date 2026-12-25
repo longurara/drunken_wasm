@@ -8,26 +8,26 @@ if errorlevel 1 (
   exit /b 1
 )
 if not exist builds\PUKEY_GODDESS_SHOT_TRICK\web32\index.html (
-  echo Chua co ban lite wasm32 - dang build ...
+  echo No lite wasm32 build yet - building ...
   node scripts\build-lite.js
   if errorlevel 1 (
-    echo Build lite that bai.
+    echo Lite build failed.
     pause
     exit /b 1
   )
 )
 npx.cmd --yes wrangler@latest whoami >nul 2>&1
 if errorlevel 1 (
-  echo Dang nhap Cloudflare - trinh duyet se mo, bam Allow ...
+  echo Logging in to Cloudflare - your browser will open, click Allow ...
   npx.cmd --yes wrangler@latest login
 )
 node scripts\cloudflare.js all --lite %*
 if errorlevel 1 (
   echo.
-  echo Deploy lite that bai. Xem loi o tren.
+  echo Lite deploy failed. See the error above.
   pause
   exit /b 1
 )
 echo.
-echo Xong! Mo link workers.dev o tren de choi ban nhe (wasm32).
+echo Done! Open the workers.dev link above to play the lite (wasm32) build.
 pause

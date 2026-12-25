@@ -244,7 +244,7 @@ function prepareSite(r2, lite) {
   html = html.replace(/const parts = \[[^\]]*\];/, () => "const parts = " + JSON.stringify(parts) + ";");
   if (!/var Module = \{\r?\n/.test(html)) throw new Error("index.html: Module block not found (shell template changed?)");
   html = html.replace(/var Module = \{\r?\n/, m => m + `    uewDataUrl: ${JSON.stringify(r2 + "/data/")},\n`);
-  if (lite && !/window\.uewMem32/.test(html)) {
+  if (lite && !/window\.uewMem32\s*=\s*true/.test(html)) {
     // wasm32 build: skip the Memory64 requirement in the preflight, keep the WebGPU one
     const m = /<script>\s*\r?\n\s*\/\/ Hard requirements checked before game\.js/;
     if (!m.test(html)) throw new Error("index.html: preflight block not found");

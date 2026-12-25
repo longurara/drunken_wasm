@@ -8,17 +8,17 @@ rem 960x540 render (scaled to the window) + low texture budget + 256 MB file cac
 set "URL=http://localhost:%PORT%/?res=960x540&gpumb=256&lowq=1&cachemb=256"
 
 if not exist "%CLI%" (
-  echo [ERROR] Khong tim thay uewasm-cli.exe: "%CLI%"
+  echo [ERROR] uewasm-cli.exe not found: "%CLI%"
   pause
   exit /b 1
 )
 if not exist "%BUILD%\index.html" (
-  echo [ERROR] Khong tim thay ban web: "%BUILD%"
+  echo [ERROR] web build not found: "%BUILD%"
   pause
   exit /b 1
 )
 
-echo Dang khoi dong server tai http://localhost:%PORT%/ ...
+echo Starting server at http://localhost:%PORT%/ ...
 if /I not "%~1"=="nobrowser" (
   start "" /min cmd /c "timeout /t 2 /nobreak >nul & start %URL%"
 )
@@ -26,7 +26,7 @@ if /I not "%~1"=="nobrowser" (
 "%CLI%" serve "%BUILD%" --port %PORT%
 if errorlevel 1 (
   echo.
-  echo Server dung voi loi. Neu cong %PORT% dang bi chiem, hay dong cua so server cu.
+  echo Server stopped with an error. If port %PORT% is in use, close the old server window.
   pause
 )
 endlocal

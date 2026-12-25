@@ -10,16 +10,16 @@ if errorlevel 1 (
 rem one-time Cloudflare login (opens the browser)
 npx.cmd --yes wrangler@latest whoami >nul 2>&1
 if errorlevel 1 (
-  echo Dang nhap Cloudflare - trinh duyet se mo, bam Allow ...
+  echo Logging in to Cloudflare - your browser will open, click Allow ...
   npx.cmd --yes wrangler@latest login
 )
 node scripts\cloudflare.js all %*
 if errorlevel 1 (
   echo.
-  echo Deploy that bai. Xem loi o tren.
+  echo Deploy failed. See the error above.
   pause
   exit /b 1
 )
 echo.
-echo Xong! Mo link workers.dev o tren de choi.
+echo Done! Open the workers.dev link above to play.
 pause

@@ -99,9 +99,9 @@ function split() {
   let html = fs.readFileSync(path.join(WEB, "index.html"), "utf8");
   if (!/const parts = \[[^\]]*\];/.test(html)) { console.error("[lite] web/index.html: parts list not found"); status = 1; return; }
   html = html.replace(/const parts = \[[^\]]*\];/, () => "const parts = " + JSON.stringify(parts) + ";");
-  if (!/window\.uewMem32/.test(html)) {
+  if (!/window\.uewMem32\s*=\s*true/.test(html)) {
     const m = /<script>\s*\r?\n\s*\/\/ Hard requirements checked before game\.js/;
-    if (m.test(html)) html = html.replace(m, () => '<script>window.uewMem32 = true;</script>\n' + html.match(m)[0]);
+    if (m.test(html)) html = html.replace(m, x => '<script>window.uewMem32 = true;</script>\n' + x);
     else html = html.replace("<script src=\"game.js\"></script>", '<script>window.uewMem32 = true;</script>\n<script src="game.js"></script>');
   }
   fs.writeFileSync(path.join(WEB32, "index.html"), html);
