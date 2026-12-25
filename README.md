@@ -74,7 +74,9 @@ its data files from the server as scenes need them; on a slow connection that sh
 transitions. Clicking the button downloads all real game data once and saves it in the browser's persistent cache
 (Cache Storage, about 1.1 GB of disk — not RAM; the game reads blocks from disk on demand). After that, later
 visits load from the cache: the button shows **Full game data ready** immediately and nothing is downloaded for the
-game data (the wasm parts are already cached by the browser as immutable files). The choice is remembered
+game data (the wasm parts are already cached by the browser as immutable files). The pill is only visible while the game is
+loading (and while a full download is still running); once the game has presented its first frame it hides so it
+never covers the game screen. The choice is remembered
 (`localStorage`); `?full=1` turns it on automatically, `?full=0` turns the button and automatic choice off. Blocks
 streamed during normal play are also saved to the same disk cache automatically, so they are not downloaded again
 on the next visit. The disk cache is on by default; `?pcache=0` disables it, `?pcache=reset` clears it, and cache
@@ -100,8 +102,9 @@ does **not** need WebAssembly Memory64, only **WebGPU** and enough RAM for the ~
 (the game's own heap is ~2.8–3.5 GB; phones/tablets with little RAM, especially Safari on iOS, can still be killed
 by the OS). Supported browsers: Chrome/Edge 113+, Firefox 141+, Safari 26+ / iOS 26+ with WebGPU enabled.
 
-- Live: **[redacted-url]** (Worker shell + R2 `wasm32/` and `data/`).
-  The old alias `[redacted-url]` serves the same build.
+- Online builds are served by the Cloudflare Worker `pukey-goddess-shot-trick` (static shell + R2 `wasm32/` and
+  `data/`); the alias Worker `pukey-goddess-lite`, if deployed, serves the same build. Deployment URLs are printed
+  by Wrangler at deploy time and are not recorded in this repository.
 - Before downloading the wasm the page checks WebGPU; if something is missing it shows a readable full-screen error
   instead of a black page (`Memory64` check is only used by 64-bit-memory builds, none are shipped).
 - The previous wasm64 (Memory64) build was dropped: it required Memory64 (Safari/iOS only from 27.3) and ~4.5 GB
@@ -118,8 +121,8 @@ by the OS). Supported browsers: Chrome/Edge 113+, Firefox 141+, Safari 26+ / iOS
 2. Writes `deploy/cloudflare/` with `index.html` (wasm part URLs and `Module.uewDataUrl` pointing at R2, with a
    build tag on the wasm URLs so rebuilds never mix cached parts), `game.js`, `favicon.ico`, `_headers`
    (COOP/COEP for cross-origin isolation), and deploys it as the Worker `pukey-goddess-shot-trick` with static
-   assets (override the name with `--name`). Wrangler prints the live `https://<name>.<account>.workers.dev` URL
-   (currently `[redacted-url]`). Static asset requests are free and
+   assets (override the name with `--name`). Wrangler prints the live `https://<name>.<account>.workers.dev` URL.
+   Static asset requests are free and
    unlimited on Workers; the 25 MiB per-file limit fits our largest wasm part (24 MiB).
 
 Requirements: Node.js, `npx wrangler login` once (the .bat does it for you the first time), and R2 enabled on the
