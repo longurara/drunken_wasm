@@ -74,7 +74,7 @@ frame and `[block]` non-frame block time per thread), `?cvars=Name=Value,...` (e
 variables in virtual `Engine.ini` `[SystemSettings]`; note some cvars such as `r.ShadowQuality=0` change visuals
 and speed things up — off by default, all visual effects stay on), `?audioq=MS` (audio buffer target, default
 250 ms; adaptive extra headroom is added while frames are slow or after an underrun), `?audiodebug=1` (audio
-queue/underrun log), `?full=1` / `?full=0` (see *Download all game data* below), `?pcache=0` (disable the
+queue/underrun log), `?creditdbg=1` (logs when the in-frame title-screen credit is shown/hidden), `?full=1` / `?full=0` (see *Download all game data* below), `?pcache=0` (disable the
 persistent data cache) / `?pcache=reset` (clear it first), `?memdebug=1`.
 
 Default performance switches of this port (set in `index.html` as `window.uewDefaults`; any of them can still be
@@ -97,6 +97,10 @@ overridden in the URL):
   spec-exact NaN/Inf/denormal guard sequences (identical for normal values on D3D12/Windows; the guards only matter
   for NaN/Inf/out-of-range edge cases). Shaders compile faster and GPU passes get slightly shorter; `?fastwgsl=0`
   restores the guards.
+
+The port credit `Ported by Hikari (@longurara)` is part of the game picture itself (drawn by the wasm runtime, not
+an HTML element) and only appears on the title screen, right-aligned directly under the game's own "© Alliance Arts
+Inc." line; it is hidden on loading screens, movies, menus, cutscenes and in gameplay.
 
 At the top center of the page there is a **Download all game data (1091 MB)** button. The game normally streams
 its data files from the server as scenes need them; on a slow connection that shows up as a pause on scene
