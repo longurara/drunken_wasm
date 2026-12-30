@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>drunken_wasm — WebAssembly / WebGPU port</title>
+  <meta name="description" content="A technical port of PUKEY GODDESS SHOT TRICK to WebAssembly, WebGPU, WebCodecs and Web Audio. No game files are included.">
+  <meta name="theme-color" content="#f4f0e8">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <meta property="og:title" content="drunken_wasm — WebAssembly / WebGPU port">
+  <meta property="og:description" content="A Windows x86-64 game lifted to C, compiled to wasm32 with real threads, and run on WebGPU, WebCodecs and Web Audio.">
+  <meta property="og:type" content="website">
+  <script>
+    (() => {
+      try {
+        const saved = localStorage.getItem("dw-theme");
+        const dark = saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+      } catch (_) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="wordmark" href="#top">drunken_wasm</a>
+      <nav class="site-nav" aria-label="Sections">
+        <a href="#how">How it works</a>
+        <a href="#status">Status</a>
+        <a href="#numbers">Numbers</a>
+        <a href="#build">Build</a>
+      </nav>
+      <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Switch color theme">Dark</button>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero wrap" id="top">
+      <p class="eyebrow">WebAssembly · WebGPU · Unreal Engine 5</p>
+      <h1>A Windows game,<br>lifted into the browser.</h1>
+      <p class="lead">
+        <strong>drunken_wasm</strong> runs PUKEY GODDESS SHOT TRICK (Drunken Goddess Reflux) in the browser.
+        The shipped x86-64 executable is lifted to C, compiled to wasm32 with real threads, and connected to
+        small shims for the Direct3D, XAudio2, Media Foundation and Win32 calls it makes.
+      </p>
+      <p class="byline">Ported by Hikari (@longurara)</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="https://github.com/longurara/drunken_wasm">Repository <span aria-hidden="true">↗</span></a>
+        <a class="btn" href="#build">Build from your copy</a>
+      </div>
+
+      <dl class="facts" aria-label="Project at a glance">
+        <div class="fact">
+          <dt>Wasm32 build</dt>
+          <dd>22 modules · ~510 MB</dd>
+        </div>
+        <div class="fact">
+          <dt>Concurrency</dt>
+          <dd>4 worker threads · shared memory</dd>
+        </div>
+        <div class="fact">
+          <dt>800-draw bar scene</dt>
+          <dd>59.1 fps at 1280×720, low preset</dd>
+        </div>
+        <div class="fact">
+          <dt>Guest heap</dt>
+          <dd>3.5 GB inside a 4 GB wasm32 space</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="section wrap" id="how">
+      <div class="section-meta">
+        <span class="num">01</span>
+        <h2>How it works</h2>
+      </div>
+      <div class="section-body">
+        <p class="intro">
+          There is no recompiled source here. UEWASM translates the game's x86-64 code to C one function at a
+          time; Emscripten turns that into a wasm32 module. The runtime then stands in for the parts of Windows
+          and Unreal's platform layer that cannot exist in a browser tab.
+        </p>
+
+        <figure class="pipeline">
+          <div class="pipeline-row" aria-label="Build path">
+            <span class="pipe-node">x86-64 executable</span>
+            <span class="pipe-arrow" aria-hidden="true">→</span>
+            <span class="pipe-node">lifted C</span>
+            <span class="pipe-arrow" aria-hidden="true">→</span>
+            <span class="pipe-node">wasm32 + pthreads</span>
+            <span class="pipe-arrow" aria-hidden="true">→</span>
+            <span class="pipe-node">WebGPU · WebCodecs · Web Audio</span>
+          </div>
+          <figcaption>The runtime and its Rust tools live in the <a href="https://github.com/longurara/UEWASM">UEWASM</a> submodule.</figcaption>
+        </figure>
+
+        <div class="parts">
+          <div class="part">
+            <h3>Rendering</h3>
+            <p>
+              Unreal's D3D11 RHI runs on WebGPU. DXBC shaders are translated to WGSL; passes, bind groups and
+              buffer uploads are cached; new pipelines compile asynchronously while the rest of the frame is
+              recorded. Adaptive Present pacing waits for the next animation frame only when no refresh has
+              passed since the previous present, removing the two-tick quantization that otherwise traps
+              17–19 ms frames.
+            </p>
+          </div>
+          <div class="part">
+            <h3>Audio &amp; video</h3>
+            <p>
+              Media Foundation and ElectraPlayer sit on WebCodecs: H.264 video and AAC audio. XAudio2 is
+              shimmed over Web Audio, with the game's 48 kHz stereo float mix running in an AudioWorklet. If a
+              shader compile freezes a frame for more than 300 ms, the AudioContext is suspended with it and
+              resumed afterwards so sound stays with the picture.
+            </p>
+          </div>
+          <div class="part">
+            <h3>Data &amp; saves</h3>
+            <p>
+              Game data streams in blocks rather than as one archive. The optional full download keeps about
+              1.1 GB in Cache Storage so later visits and scene changes do not fetch it again. Save files and
+              settings go through file-system shims. No game data is stored in this repository.
+            </p>
+          </div>
+          <div class="part">
+            <h3>Threads &amp; memory</h3>
+            <p>
+              The game's threads run on Web Workers sharing one wasm memory, which requires cross-origin
+              isolation (COOP/COEP headers). The build is wasm32 with a 3.5 GB guest heap and a patched
+              allocator that reserves a 1.5 GB slab instead of 48 GB of virtual address space.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section wrap" id="status">
+      <div class="section-meta">
+        <span class="num">02</span>
+        <h2>Status</h2>
+      </div>
+      <div class="section-body">
+        <p class="intro">
+          A working engineering port, not a packaged release. Scripted Chromium runs cover the opening path
+          from language selection through the title screen, difficulty select, prologue, the 3D bar, dialogue
+          and the first showdown.
+        </p>
+        <div class="two-col">
+          <div>
+            <h3 class="list-title">In place</h3>
+            <ul class="ticks">
+              <li>Keyboard and mouse input; touch overlay enabled on mobile user agents.</li>
+              <li>Video and audio playback, save data, and the in-frame title-screen credit.</li>
+              <li>Real threads, deferred pipeline compile, adaptive Present pacing and the full-data cache.</li>
+              <li>Zero page errors across the 135 s and 660 s reference runs.</li>
+            </ul>
+          </div>
+          <div>
+            <h3 class="list-title">Known limits</h3>
+            <ul class="dashes">
+              <li>Tested on one Windows machine (Core Ultra 7 155H, Intel Xe, 15.5 GB RAM) in headless Chromium/Edge — not on a physical phone or a real 60 Hz display.</li>
+              <li>WebGPU and cross-origin isolation are required; there is no WebGL fallback.</li>
+              <li>First use of some very large UE5 shaders still freezes for 0.4–1.4 s; audio pauses cleanly for the wait.</li>
+              <li>3.5 GB guest heap: low-RAM phones and tablets can be killed by the OS.</li>
+              <li>Late-game content has not been played through end to end.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section wrap" id="numbers">
+      <div class="section-meta">
+        <span class="num">03</span>
+        <h2>Numbers</h2>
+      </div>
+      <div class="section-body">
+        <p class="intro">
+          Reference runs from the test machine, measured by the harness in <code>scripts/</code>.
+          Single-machine results, not a benchmark guarantee.
+        </p>
+
+        <div class="chart" role="group" aria-label="Frame times for the 1280 by 720 bar scene">
+          <div class="chart-head">
+            <div>
+              <p class="chart-title">1280 × 720 · low preset · 800-draw bar scene</p>
+              <p class="chart-sub">135 s run · 600-frame window</p>
+            </div>
+            <p class="chart-fps">59.1 <span>fps</span></p>
+          </div>
+          <div class="bars">
+            <div class="bar-row">
+              <span class="bar-label">p50</span>
+              <span class="bar-track"><span class="bar-fill" style="width:48.0%"></span><span class="bar-tick" style="left:47.7%"></span></span>
+              <span class="bar-value">16.8 ms</span>
+            </div>
+            <div class="bar-row">
+              <span class="bar-label">p90</span>
+              <span class="bar-track"><span class="bar-fill" style="width:57.7%"></span><span class="bar-tick" style="left:47.7%"></span></span>
+              <span class="bar-value">20.2 ms</span>
+            </div>
+            <div class="bar-row">
+              <span class="bar-label">p99</span>
+              <span class="bar-track"><span class="bar-fill" style="width:75.1%"></span><span class="bar-tick" style="left:47.7%"></span></span>
+              <span class="bar-value">26.3 ms</span>
+            </div>
+            <div class="bar-row">
+              <span class="bar-label">max</span>
+              <span class="bar-track"><span class="bar-fill" style="width:97.1%"></span><span class="bar-tick" style="left:47.7%"></span></span>
+              <span class="bar-value">34 ms</span>
+            </div>
+          </div>
+          <p class="chart-note">Scale 0–35 ms. Dashed line: 16.7 ms, one 60 Hz refresh. 70–80 of 600 frames were over 20 ms.</p>
+        </div>
+
+        <dl class="stat-grid">
+          <div class="stat">
+            <dt>1600 × 900, default quality</dt>
+            <dd>56.8 fps average over 660 s; 5 s windows: mean 54.4, p50 55.8, p10 48.6.</dd>
+          </div>
+          <div class="stat">
+            <dt>Memory</dt>
+            <dd>2.8 GB peak game heap (2833–2852 MB across reference runs) in a ~4 GB wasm linear memory.</dd>
+          </div>
+          <div class="stat">
+            <dt>Audio queue</dt>
+            <dd>24–26 blocks queued (~230 ms) in steady play, with no XAudio underruns after startup.</dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="section wrap" id="build">
+      <div class="section-meta">
+        <span class="num">04</span>
+        <h2>Build</h2>
+      </div>
+      <div class="section-body">
+        <p class="intro">
+          The repository contains the port, not the game. You need your own copy of PUKEY GODDESS SHOT TRICK for
+          Windows — the folder with <code>Engine\</code> and <code>PUKEY_GODDESS_SHOT_TRICK\</code>. The original
+          folder is never modified; the build works on a patched copy.
+        </p>
+        <p class="req">Windows 10/11 x64 · Node.js 18+ · ~6 GB free disk · Emscripten SDK (installed on first run)</p>
+
+        <div class="code-block">
+          <button id="copy-build" class="copy-btn" type="button" data-copy="#build-commands">Copy</button>
+          <pre><code id="build-commands">git clone --recursive https://github.com/longurara/drunken_wasm.git
+cd drunken_wasm
+setup-from-game.bat "D:\path\to\PUKEY_GODDESS_SHOT_TRICK"</code></pre>
+        </div>
+
+        <p>
+          The first build takes roughly 8–12 minutes on a 20-thread desktop. Then run <code>play-pukey.bat</code>
+          (or <code>play-pukey-low.bat</code> for weaker GPUs): it serves the build on <code>localhost:8080</code>
+          and opens the browser. Incremental runtime changes rebuild in seconds with
+          <code>node scripts/rebuild-fast.js</code>.
+        </p>
+
+        <dl class="repo-map">
+          <div>
+            <dt>UEWASM/</dt>
+            <dd>Runtime, lifters and Rust tools (git submodule).</dd>
+          </div>
+          <div>
+            <dt>scripts/</dt>
+            <dd>Build scripts, capture tools, automated play and profiling harnesses.</dd>
+          </div>
+          <div>
+            <dt>PORTING-NOTES.md</dt>
+            <dd>Full engineering log: audio, memory, rendering fixes and measurements.</dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-top">
+        <p><strong>drunken_wasm</strong> · Ported by Hikari (@longurara)</p>
+        <p class="footer-links">
+          <a href="https://github.com/longurara/drunken_wasm">GitHub</a>
+          <a href="https://github.com/longurara/UEWASM">UEWASM</a>
+          <a href="https://github.com/longurara/drunken_wasm/blob/main/PORTING-NOTES.md">Porting notes</a>
+        </p>
+      </div>
+      <p class="disclaimer">
+        PUKEY GODDESS SHOT TRICK is © Alliance Arts Inc. This is an unofficial technical port. No game assets
+        or game data are included in this repository.
+      </p>
+    </div>
+  </footer>
+
+  <script src="main.js" defer></script>
+</body>
+</html>
