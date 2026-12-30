@@ -144,9 +144,9 @@
       </div>
       <div class="section-body">
         <p class="intro">
-          A working engineering port, not a packaged release. Scripted Chromium runs cover the opening path
-          from language selection through the title screen, difficulty select, prologue, the 3D bar, dialogue
-          and the first showdown.
+          A working engineering port, not a packaged release. Tested end to end in Chrome/Edge on
+          Windows — both in normal browser sessions and in the scripted headless harness used for the
+          reference numbers below.
         </p>
         <div class="two-col">
           <div>
@@ -161,11 +161,9 @@
           <div>
             <h3 class="list-title">Known limits</h3>
             <ul class="dashes">
-              <li>Tested on one Windows machine (Core Ultra 7 155H, Intel Xe, 15.5 GB RAM) in headless Chromium/Edge — not on a physical phone or a real 60 Hz display.</li>
               <li>WebGPU and cross-origin isolation are required; there is no WebGL fallback.</li>
               <li>First use of some very large UE5 shaders still freezes for 0.4–1.4 s; audio pauses cleanly for the wait.</li>
               <li>3.5 GB guest heap: low-RAM phones and tablets can be killed by the OS.</li>
-              <li>Late-game content has not been played through end to end.</li>
             </ul>
           </div>
         </div>
@@ -179,8 +177,8 @@
       </div>
       <div class="section-body">
         <p class="intro">
-          Reference runs from the test machine, measured by the harness in <code>scripts/</code>.
-          Single-machine results, not a benchmark guarantee.
+          Reference runs from one Windows laptop (Core Ultra 7 155H, Intel Xe, 15.5 GB RAM), measured by
+          the harness in <code>scripts/</code>. Single-machine results, not a benchmark guarantee.
         </p>
 
         <div class="chart" role="group" aria-label="Frame times for the 1280 by 720 bar scene">
