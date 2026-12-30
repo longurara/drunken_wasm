@@ -4,6 +4,8 @@ WebAssembly / WebGPU port of **PUKEY GODDESS SHOT TRICK** (Drunken Goddess Reflu
 
 Ported by Hikari ([@longurara](https://github.com/longurara)).
 
+Project page: <https://longurara.github.io/drunken_wasm/>
+
 ## What is in this repository
 
 - `UEWASM/` — the WASM runtime and Rust tools used by the port (lifted x86-64 → WebAssembly, WebGPU backend, HLE
